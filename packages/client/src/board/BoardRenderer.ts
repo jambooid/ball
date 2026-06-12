@@ -18,6 +18,7 @@ export class BoardRenderer {
 
   async init() {
     await this.app.init({
+      preference: 'webgl',
       canvas: this.canvas,
       width: 560,
       height: 560,
