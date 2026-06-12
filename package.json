@@ -1,0 +1,15 @@
+{
+  "name": "ball",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "packages/engine",
+    "packages/client"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "npm run build --workspaces",
+    "dev": "npm run dev --workspace=packages/client"
+  }
+}
