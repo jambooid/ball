@@ -87,8 +87,8 @@ export function buyUnit(
     bench: [...player.bench, slot.unit],
   };
 
-  const updatedShop = [...shop];
-  updatedShop[slotIndex] = null as unknown as ShopSlot | null;
+  const updatedShop: (ShopSlot | null)[] = [...shop];
+  updatedShop[slotIndex] = null;
 
   return { player: updatedPlayer, shop: updatedShop };
 }
