@@ -14,7 +14,7 @@ export default function GameScreen({ gameState: initial }: Props) {
   const { init, loop } = useGameEngine();
 
   useEffect(() => {
-    init();
+    init(initial);
     const raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);

@@ -12,14 +12,17 @@ export function useGameEngine() {
   const rafRef = useRef<number>(0);
   const engineRef = useRef<GameState | null>(null);
 
-  const init = useCallback(() => {
-    let state = createInitialState();
-    state = transition(state, 'PREPARATION');
-    state = { ...state, shop: generateShop(state.players[0]) };
-    state = {
-      ...state,
-      players: state.players.map(p => !p.isHuman ? aiTakeTurn(p) : p),
-    };
+  const init = useCallback((initialState?: GameState) => {
+    let state = initialState;
+    if (!state) {
+      state = createInitialState();
+      state = transition(state, 'PREPARATION');
+      state = { ...state, shop: generateShop(state.players[0]) };
+      state = {
+        ...state,
+        players: state.players.map(p => !p.isHuman ? aiTakeTurn(p) : p),
+      };
+    }
     // Calculate initial synergies for each player
     state = {
       ...state,
@@ -33,6 +36,7 @@ export function useGameEngine() {
   }, [setGameState]);
 
   const loop = useCallback((timestamp: number) => {
+    try {
     const state = engineRef.current;
     if (!state || state.phase === 'GAME_OVER') return;
 
@@ -50,8 +54,10 @@ export function useGameEngine() {
     // During BATTLE, resolve combat
     if (next.phase === 'BATTLE') {
       const human = next.players.find(p => p.isHuman)!;
-      const opponent = next.players.find(p => !p.isHuman && p.status === 'alive')!;
-      if (opponent && human.board.length > 0 && opponent.board.length > 0) {
+      const opponent = next.players.find(p => !p.isHuman && p.status === 'alive');
+      if (!opponent) {
+        next = transition(next, 'RESULT');
+      } else if (human.board.length > 0 && opponent.board.length > 0) {
         const result = resolveCombatTick(human.board, opponent.board, next.battleTick);
         next = {
           ...next,
@@ -110,6 +116,10 @@ export function useGameEngine() {
     setGameState(next);
 
     rafRef.current = requestAnimationFrame(loop);
+    } catch (err) {
+      console.error('Game loop error:', err);
+      rafRef.current = requestAnimationFrame(loop);
+    }
   }, [setGameState]);
 
   useEffect(() => {

@@ -117,5 +117,5 @@ export class BoardRenderer {
     }
   }
 
-  destroy() { this.app.destroy(true); }
+  destroy() { this.app.destroy(false); }
 }
