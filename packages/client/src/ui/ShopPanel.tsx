@@ -1,5 +1,5 @@
 import { useGameStore } from '../stores/gameStore';
-import { getUnitDefinition, buyUnit, rerollShop } from '@ball/engine';
+import { getUnitDefinition, buyUnit, rerollShop, transition } from '@ball/engine';
 import type { ShopSlot } from '@ball/engine';
 
 export default function ShopPanel() {
@@ -68,6 +68,12 @@ export default function ShopPanel() {
           Buy XP (4g)
         </button>
         <div style={{ fontSize: 11, color: '#aaa' }}>XP: {human.xp}/{human.xpToLevel} Lv.{human.level}</div>
+        <button
+          onClick={() => setGameState(transition(gameState, 'BATTLE'))}
+          style={{ padding: '6px 8px', background: '#e94560', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12, marginTop: 4 }}
+        >
+          End Turn
+        </button>
       </div>
     </div>
   );

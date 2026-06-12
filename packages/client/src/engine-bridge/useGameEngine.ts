@@ -43,11 +43,16 @@ export function useGameEngine() {
     const delta = 16;
     let next = tick(state, delta);
 
-    // During PREPARATION, let AI take turns
-    if (next.phase === 'PREPARATION' && next !== state) {
+    // Only run AI turns when FIRST entering PREPARATION (not every tick)
+    if (next.phase === 'PREPARATION' && state.phase !== 'PREPARATION') {
       next = {
         ...next,
-        players: next.players.map(p => !p.isHuman ? aiTakeTurn(p) : p),
+        shop: generateShop(next.players.find(p => p.isHuman)!),
+        players: next.players.map(p => {
+          if (p.isHuman) return p;
+          const updated = aiTakeTurn(p);
+          return { ...updated, synergies: calculateSynergies(updated.board) };
+        }),
       };
     }
 
@@ -57,59 +62,79 @@ export function useGameEngine() {
       const opponent = next.players.find(p => !p.isHuman && p.status === 'alive');
       if (!opponent) {
         next = transition(next, 'RESULT');
-      } else if (human.board.length > 0 && opponent.board.length > 0) {
-        const result = resolveCombatTick(human.board, opponent.board, next.battleTick);
-        next = {
-          ...next,
-          battleEvents: [...next.battleEvents, ...result.events],
-          players: next.players.map(p => {
-            if (p.id === human.id) return { ...p, board: result.teamA.filter(u => u.currentHp > 0) };
-            if (p.id === opponent.id) return { ...p, board: result.teamB.filter(u => u.currentHp > 0) };
-            return p;
-          }),
-        };
-        // Check win
-        if (result.teamA.filter(u => u.currentHp > 0).length === 0 ||
-            result.teamB.filter(u => u.currentHp > 0).length === 0 ||
-            next.battleTick > 1800) {
-          const humanWon = result.teamA.filter(u => u.currentHp > 0).length > 0;
-          next = transition(next, 'RESULT');
-          // Apply economy
+      } else {
+        // Auto-place human bench units onto board if board is empty
+        let humanBoard = human.board;
+        if (humanBoard.length === 0 && human.bench.length > 0) {
+          const toPlace = human.bench.slice(0, Math.min(human.level, human.bench.length));
+          humanBoard = toPlace.map((u, i) => ({
+            ...u,
+            position: { q: 1 + (i % 5), r: 4 + Math.floor(i / 5) },
+          }));
           next = {
             ...next,
             players: next.players.map(p => {
-              if (p.status !== 'alive') return p;
-              const won = humanWon ? p.id === human.id : p.id !== human.id;
-              const creepGold = 0; // simplified — no creep rounds in MVP
-              let updated = applyEconomy(p, won, creepGold);
-              // Apply HP damage to loser: surviving units + level
-              if (!won) {
-                const winner = humanWon ? human : opponent;
-                const survivingCount = humanWon ? result.teamA.filter(u => u.currentHp > 0).length : result.teamB.filter(u => u.currentHp > 0).length;
-                const damage = survivingCount + 1;
-                updated = { ...updated, hp: Math.max(0, updated.hp - damage) };
-                if (updated.hp <= 0) updated = { ...updated, status: 'eliminated' };
-              }
-              return { ...updated, lastOpponentId: won ? null : (humanWon ? opponent.id : human.id) };
+              if (p.id !== human.id) return p;
+              return {
+                ...p,
+                board: humanBoard,
+                bench: p.bench.filter(b => !toPlace.find(t => t.id === b.id)),
+                synergies: calculateSynergies(humanBoard),
+              };
             }),
           };
-          // Recalc synergies
+        }
+
+        const hBoard = next.players.find(p => p.id === human.id)!.board;
+        const oBoard = opponent.board;
+        if (hBoard.length > 0 && oBoard.length > 0) {
+          const result = resolveCombatTick(hBoard, oBoard, next.battleTick);
           next = {
             ...next,
-            players: next.players.map(p => ({
-              ...p,
-              synergies: calculateSynergies(p.board),
-            })),
+            battleEvents: [...next.battleEvents, ...result.events],
+            players: next.players.map(p => {
+              if (p.id === human.id) return { ...p, board: result.teamA.filter(u => u.currentHp > 0) };
+              if (p.id === opponent.id) return { ...p, board: result.teamB.filter(u => u.currentHp > 0) };
+              return p;
+            }),
           };
+          // Check win condition
+          const aAlive = result.teamA.filter(u => u.currentHp > 0).length;
+          const bAlive = result.teamB.filter(u => u.currentHp > 0).length;
+          if (aAlive === 0 || bAlive === 0 || next.battleTick > 1800) {
+            const humanWon = aAlive > 0;
+            next = transition(next, 'RESULT');
+            next = {
+              ...next,
+              players: next.players.map(p => {
+                if (p.status !== 'alive') return p;
+                const won = humanWon ? p.id === human.id : p.id !== human.id;
+                let updated = applyEconomy(p, won, 0);
+                if (!won) {
+                  const surviving = humanWon ? aAlive : bAlive;
+                  const dmg = surviving + 1;
+                  updated = { ...updated, hp: Math.max(0, updated.hp - dmg) };
+                  if (updated.hp <= 0) updated = { ...updated, status: 'eliminated' };
+                }
+                return updated;
+              }),
+            };
+          }
+        } else {
+          next = transition(next, 'RESULT');
         }
-      } else {
-        next = transition(next, 'RESULT');
       }
     }
 
-    // Auto-advance from RESULT
-    if (next.phase === 'RESULT' && next.globalTimer <= 0) {
-      // Already handled by tick
+    // Recalc synergies after any state change
+    if (next.phase === 'RESULT' && state.phase !== 'RESULT') {
+      next = {
+        ...next,
+        players: next.players.map(p => ({
+          ...p,
+          synergies: calculateSynergies(p.board),
+        })),
+      };
     }
 
     engineRef.current = next;
