@@ -3,14 +3,113 @@ import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
 } from '@ball/engine';
-import type { GameState } from '@ball/engine';
+import type { GameState, HexCoord } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
+
+/**
+ * Place a unit from the human player's bench onto a board hex.
+ * If the hex is occupied, swap the units.
+ */
+function placeUnitOnBoard(state: GameState, unitId: string, hex: HexCoord): GameState {
+  const human = state.players.find(p => p.isHuman);
+  if (!human || human.level === 0) return state;
+
+  // Find the unit on bench or board
+  const onBench = human.bench.find(u => u.id === unitId);
+  const onBoard = human.board.find(u => u.id === unitId);
+  const unit = onBench || onBoard;
+  if (!unit) return state;
+
+  // Check if target hex already has a unit
+  const existingAtHex = human.board.find(
+    u => u.position && u.position.q === hex.q && u.position.r === hex.r && u.id !== unitId
+  );
+
+  let newBoard = [...human.board];
+  let newBench = [...human.bench];
+
+  if (onBench) {
+    // Moving from bench to board — check capacity
+    if (newBoard.length >= human.level && !existingAtHex) return state;
+    // Remove from bench
+    newBench = newBench.filter(u => u.id !== unitId);
+
+    if (existingAtHex) {
+      // Swap: bench unit goes to hex, existing unit goes to bench
+      newBoard = newBoard.map(u =>
+        u.id === existingAtHex!.id ? { ...u, position: null } : u
+      );
+      newBoard.push({ ...unit, position: { ...hex } });
+      newBench.push({ ...existingAtHex, position: null });
+    } else {
+      newBoard.push({ ...unit, position: { ...hex } });
+    }
+  } else if (onBoard) {
+    // Moving within board — just update position
+    if (existingAtHex) {
+      // Swap positions
+      newBoard = newBoard.map(u => {
+        if (u.id === unitId) return { ...u, position: { ...hex } };
+        if (u.id === existingAtHex!.id) return { ...u, position: onBoard.position ? { ...onBoard.position } : null };
+        return u;
+      });
+    } else {
+      newBoard = newBoard.map(u =>
+        u.id === unitId ? { ...u, position: { ...hex } } : u
+      );
+    }
+  }
+
+  return {
+    ...state,
+    players: state.players.map(p => {
+      if (p.id !== human.id) return p;
+      return {
+        ...p,
+        board: newBoard,
+        bench: newBench,
+        synergies: calculateSynergies(newBoard),
+      };
+    }),
+  };
+}
+
+/**
+ * Remove a unit from the human player's board back to bench.
+ */
+function removeUnitFromBoard(state: GameState, unitId: string): GameState {
+  const human = state.players.find(p => p.isHuman);
+  if (!human) return state;
+
+  const unit = human.board.find(u => u.id === unitId);
+  if (!unit) return state;
+
+  if (human.bench.length >= 8) return state; // bench full
+
+  return {
+    ...state,
+    players: state.players.map(p => {
+      if (p.id !== human.id) return p;
+      return {
+        ...p,
+        board: p.board.filter(u => u.id !== unitId),
+        bench: [...p.bench, { ...unit, position: null }],
+        synergies: calculateSynergies(p.board.filter(u => u.id !== unitId)),
+      };
+    }),
+  };
+}
 
 export function useGameEngine() {
   const setGameState = useGameStore((s) => s.setGameState);
   const gameState = useGameStore((s) => s.gameState);
   const rafRef = useRef<number>(0);
   const engineRef = useRef<GameState | null>(null);
+  // Persist combat cooldowns across ticks
+  const cooldownsRef = useRef<{
+    a: Map<string, number>;
+    b: Map<string, number>;
+  }>({ a: new Map(), b: new Map() });
 
   const init = useCallback((initialState?: GameState) => {
     let state = initialState;
@@ -63,7 +162,7 @@ export function useGameEngine() {
       if (!opponent) {
         next = transition(next, 'RESULT');
       } else {
-        // Auto-place human bench units onto board if board is empty
+        // Auto-place human bench units onto board ONLY if board is completely empty
         let humanBoard = human.board;
         if (humanBoard.length === 0 && human.bench.length > 0) {
           const toPlace = human.bench.slice(0, Math.min(human.level, human.bench.length));
@@ -88,7 +187,19 @@ export function useGameEngine() {
         const hBoard = next.players.find(p => p.id === human.id)!.board;
         const oBoard = opponent.board;
         if (hBoard.length > 0 && oBoard.length > 0) {
-          const result = resolveCombatTick(hBoard, oBoard, next.battleTick);
+          // Reset cooldowns at battle start
+          if (state.phase !== 'BATTLE') {
+            cooldownsRef.current = { a: new Map(), b: new Map() };
+          }
+
+          const result = resolveCombatTick(
+            hBoard, oBoard, next.battleTick,
+            cooldownsRef.current.a, cooldownsRef.current.b,
+          );
+          // Persist cooldowns for next tick
+          cooldownsRef.current.a = result.cooldownsA;
+          cooldownsRef.current.b = result.cooldownsB;
+
           next = {
             ...next,
             battleEvents: [...next.battleEvents, ...result.events],
@@ -107,14 +218,26 @@ export function useGameEngine() {
             next = {
               ...next,
               players: next.players.map(p => {
+                // Only the two combatants get economy/damage
+                if (p.id !== human.id && p.id !== opponent.id) {
+                  // Non-combatant: no change to economy
+                  return p;
+                }
                 if (p.status !== 'alive') return p;
-                const won = humanWon ? p.id === human.id : p.id !== human.id;
+                const won = humanWon ? p.id === human.id : p.id === opponent.id;
                 let updated = applyEconomy(p, won, 0);
+                // Update streaks
+                if (won) {
+                  updated = { ...updated, winStreak: p.winStreak + 1, lossStreak: 0 };
+                } else {
+                  updated = { ...updated, lossStreak: p.lossStreak + 1, winStreak: 0 };
+                }
+                // Apply damage to loser
                 if (!won) {
                   const surviving = humanWon ? aAlive : bAlive;
                   const dmg = surviving + 1;
                   updated = { ...updated, hp: Math.max(0, updated.hp - dmg) };
-                  if (updated.hp <= 0) updated = { ...updated, status: 'eliminated' };
+                  if (updated.hp <= 0) updated = { ...updated, status: 'eliminated' as const };
                 }
                 return updated;
               }),
@@ -126,7 +249,7 @@ export function useGameEngine() {
       }
     }
 
-    // Recalc synergies after any state change
+    // Recalc synergies after any state change entering RESULT
     if (next.phase === 'RESULT' && state.phase !== 'RESULT') {
       next = {
         ...next,
@@ -151,5 +274,22 @@ export function useGameEngine() {
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
   }, []);
 
-  return { init, loop, gameState };
+  // Board placement actions exposed to UI
+  const placeUnit = useCallback((unitId: string, hex: HexCoord) => {
+    const state = engineRef.current;
+    if (!state || state.phase !== 'PREPARATION') return;
+    const next = placeUnitOnBoard(state, unitId, hex);
+    engineRef.current = next;
+    setGameState(next);
+  }, [setGameState]);
+
+  const removeUnit = useCallback((unitId: string) => {
+    const state = engineRef.current;
+    if (!state || state.phase !== 'PREPARATION') return;
+    const next = removeUnitFromBoard(state, unitId);
+    engineRef.current = next;
+    setGameState(next);
+  }, [setGameState]);
+
+  return { init, loop, gameState, placeUnit, removeUnit };
 }

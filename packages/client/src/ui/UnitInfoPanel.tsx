@@ -2,10 +2,15 @@ import { useGameStore } from '../stores/gameStore';
 import { useBoardStore } from '../stores/boardStore';
 import { getUnitDefinition, sellUnit } from '@ball/engine';
 
-export default function UnitInfoPanel() {
+interface Props {
+  onRemoveUnit: (unitId: string) => void;
+}
+
+export default function UnitInfoPanel({ onRemoveUnit }: Props) {
   const gameState = useGameStore((s) => s.gameState);
   const setGameState = useGameStore((s) => s.setGameState);
   const selectedUnitId = useBoardStore((s) => s.selectedUnitId);
+  const selectUnit = useBoardStore((s) => s.selectUnit);
   if (!gameState || !selectedUnitId) return null;
 
   const human = gameState.players.find(p => p.isHuman)!;
@@ -15,12 +20,21 @@ export default function UnitInfoPanel() {
   const def = getUnitDefinition(unit.definitionId);
   if (!def) return null;
 
+  const isOnBoard = human.board.some(u => u.id === unit.id);
+
   const handleSell = () => {
     const updated = sellUnit(human, unit.id);
-    setGameState({
+    const newState = {
       ...gameState,
       players: gameState.players.map(p => p.id === human.id ? updated : p),
-    });
+    };
+    selectUnit(null);
+    setGameState(newState);
+  };
+
+  const handleRemoveFromBoard = () => {
+    onRemoveUnit(unit.id);
+    selectUnit(null);
   };
 
   return (
@@ -42,9 +56,22 @@ export default function UnitInfoPanel() {
           </div>
         )}
       </div>
-      <button onClick={handleSell} style={{ marginTop: 8, padding: '4px 12px', background: '#e74c3c', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>
-        Sell ({def.cost}g)
-      </button>
+      <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
+        {isOnBoard && (
+          <button
+            onClick={handleRemoveFromBoard}
+            style={{ padding: '4px 12px', background: '#f39c12', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}
+          >
+            To Bench
+          </button>
+        )}
+        <button
+          onClick={handleSell}
+          style={{ padding: '4px 12px', background: '#e74c3c', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}
+        >
+          Sell ({def.cost * unit.starLevel}g)
+        </button>
+      </div>
     </div>
   );
 }

@@ -62,6 +62,12 @@ export interface Unit {
   ability?: Ability;
   jumpToBackline: boolean;
   assetPath?: string;
+  // Synergy-granted combat stats (percentage values, 0–100)
+  dodgeChance: number;
+  critChance: number;
+  critDamageBonus: number;
+  spellPowerBonus: number;
+  attackSpeedBonus: number;
 }
 
 // ─── Synergies ──────────────────────────────────────

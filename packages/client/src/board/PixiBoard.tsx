@@ -1,14 +1,21 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import { useGameStore } from '../stores/gameStore';
 import { useBoardStore } from '../stores/boardStore';
 import { BoardRenderer } from './BoardRenderer';
+import { pixelToHex } from './HexUtils';
+import type { HexCoord } from '@ball/engine';
 
-export default function PixiBoard() {
+interface Props {
+  onPlaceUnit: (unitId: string, hex: HexCoord) => void;
+}
+
+export default function PixiBoard({ onPlaceUnit }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<BoardRenderer | null>(null);
   const mountedRef = useRef(true);
   const gameState = useGameStore((s) => s.gameState);
   const selectedUnitId = useBoardStore((s) => s.selectedUnitId);
+  const selectUnit = useBoardStore((s) => s.selectUnit);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -21,7 +28,6 @@ export default function PixiBoard() {
         return;
       }
       rendererRef.current = renderer;
-      // Read latest state from store at init completion time
       const gs = useGameStore.getState().gameState;
       const sel = useBoardStore.getState().selectedUnitId;
       if (gs) renderer.render(gs, sel);
@@ -47,12 +53,49 @@ export default function PixiBoard() {
     }
   }, [gameState, selectedUnitId]);
 
+  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !gameState || gameState.phase !== 'PREPARATION') return;
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    // Canvas click in canvas pixel space (accounting for CSS scaling)
+    const canvasX = (e.clientX - rect.left) * scaleX;
+    const canvasY = (e.clientY - rect.top) * scaleY;
+    // Board rendering offsets (matching BoardRenderer.renderUnits)
+    const hexPixelX = canvasX - 280;
+    const hexPixelY = canvasY - 40;
+    const hex = pixelToHex(hexPixelX, hexPixelY);
+
+    if (!gameState) return;
+    const human = gameState.players.find(p => p.isHuman);
+    if (!human) return;
+
+    const clickedUnit = human.board.find(
+      u => u.position && u.position.q === hex.q && u.position.r === hex.r
+    );
+
+    if (selectedUnitId) {
+      // A unit is selected — try to place it on the clicked hex
+      const selectedUnit = [...human.bench, ...human.board].find(u => u.id === selectedUnitId);
+      if (selectedUnit) {
+        onPlaceUnit(selectedUnitId, hex);
+        selectUnit(null);
+      }
+    } else if (clickedUnit) {
+      // Select the unit at the clicked hex
+      selectUnit(clickedUnit.id);
+    }
+  }, [gameState, selectedUnitId, onPlaceUnit, selectUnit]);
+
   return (
     <canvas
       ref={canvasRef}
       width={560}
       height={560}
       style={{ borderRadius: 8, cursor: 'pointer' }}
+      onClick={handleClick}
     />
   );
 }

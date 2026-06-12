@@ -10,15 +10,15 @@ import type {
 // ─── XP Requirements ───────────────────────────────────
 
 const XP_TABLE: Record<number, number> = {
-  1: 2,
-  2: 4,
-  3: 8,
-  4: 16,
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 18,
   5: 24,
-  6: 32,
-  7: 40,
-  8: 50,
-  9: 60,
+  6: 30,
+  7: 36,
+  8: 44,
+  9: 52,
 };
 
 export function getLevelXpRequirement(level: number): number {
@@ -61,6 +61,11 @@ export function createUnit(def: UnitDefinition, ownerId: string, starLevel: 1 | 
     ability: def.ability ? { ...def.ability } : undefined,
     jumpToBackline: def.jumpToBackline ?? false,
     assetPath: def.assetPath,
+    dodgeChance: 0,
+    critChance: 0,
+    critDamageBonus: 0,
+    spellPowerBonus: 0,
+    attackSpeedBonus: 0,
   };
 }
 
@@ -71,18 +76,30 @@ export function applySynergyBonuses(unit: Unit, bonuses: SynergyEffect[]): Unit 
 
   let totalAttackBonus = 0;
   let totalArmorBonus = 0;
-  let totalMaxHpBonus = 0;
+  let totalHpBonus = 0;
+  let totalMaxHpPercent = 0;
+  let totalDodgeChance = 0;
+  let totalCritChance = 0;
+  let totalCritDamageBonus = 0;
+  let totalSpellPowerBonus = 0;
+  let totalAttackSpeedBonus = 0;
 
   for (const b of bonuses) {
     if (b.attackBonus) totalAttackBonus += b.attackBonus;
     if (b.armorBonus) totalArmorBonus += b.armorBonus;
-    if (b.hpBonus) totalMaxHpBonus += b.hpBonus;
-    if (b.maxHpBonus) totalMaxHpBonus += b.maxHpBonus;
+    if (b.hpBonus) totalHpBonus += b.hpBonus;
+    if (b.maxHpBonus) totalMaxHpPercent += b.maxHpBonus; // percentage
+    if (b.dodgeChance) totalDodgeChance += b.dodgeChance;
+    if (b.critChance) totalCritChance += b.critChance;
+    if (b.critDamageBonus) totalCritDamageBonus += b.critDamageBonus;
+    if (b.spellPowerBonus) totalSpellPowerBonus += b.spellPowerBonus;
+    if (b.attackSpeedBonus) totalAttackSpeedBonus += b.attackSpeedBonus;
   }
 
-  const newMaxHp = unit.maxHp + totalMaxHpBonus;
+  const hpFromPercent = Math.round(unit.maxHp * totalMaxHpPercent / 100);
+  const newMaxHp = unit.maxHp + totalHpBonus + hpFromPercent;
   const hpRatio = unit.maxHp > 0 ? unit.currentHp / unit.maxHp : 1;
-  const newCurrentHp = Math.round(newMaxHp * hpRatio);
+  const newCurrentHp = Math.min(Math.round(newMaxHp * hpRatio), newMaxHp);
 
   return {
     ...unit,
@@ -90,6 +107,11 @@ export function applySynergyBonuses(unit: Unit, bonuses: SynergyEffect[]): Unit 
     armor: unit.armor + totalArmorBonus,
     maxHp: newMaxHp,
     currentHp: newCurrentHp,
+    dodgeChance: (unit.dodgeChance ?? 0) + totalDodgeChance,
+    critChance: (unit.critChance ?? 0) + totalCritChance,
+    critDamageBonus: (unit.critDamageBonus ?? 0) + totalCritDamageBonus,
+    spellPowerBonus: (unit.spellPowerBonus ?? 0) + totalSpellPowerBonus,
+    attackSpeedBonus: (unit.attackSpeedBonus ?? 0) + totalAttackSpeedBonus,
   };
 }
 

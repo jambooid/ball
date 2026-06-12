@@ -110,8 +110,8 @@ export function scoreShopUnit(unit: Unit, player: Player): number {
 
 // ─── Board Placement ────────────────────────────────────
 
-const FRONT_ROWS = [0, 1, 2];
-const BACK_ROWS = [3, 4, 5, 6];
+const FRONT_ROWS = [0, 1];
+const BACK_ROWS = [1, 2];
 
 const FRONT_CLASSES = new Set(['Warrior', 'Tank']);
 
@@ -119,9 +119,10 @@ const FRONT_CLASSES = new Set(['Warrior', 'Tank']);
  * Auto-place units from bench to board.
  *
  * Strategy:
- *   - Place tanks/warriors in front rows (0-2)
- *   - Place all others in back rows (3-6)
+ *   - Place tanks/warriors in front rows (0-1)
+ *   - Place all others in back rows (1-2)
  *   - Fill up to the player's level (board capacity = level)
+ *   - Spread units across columns evenly
  */
 function autoPlaceUnits(player: Player): Player {
   const capacity = player.level;
@@ -146,28 +147,18 @@ function autoPlaceUnits(player: Player): Player {
     }
   }
 
-  // Place front-line units first
-  let placed = false;
-  for (const unit of frontUnits) {
-    if (newBoard.length >= capacity) break;
-    const idx = newBoard.length < FRONT_ROWS.length
-      ? FRONT_ROWS[newBoard.length]
-      : FRONT_ROWS[FRONT_ROWS.length - 1];
-    newBoard.push({ ...unit, position: { q: idx, r: 0 } });
-    placed = true;
-  }
+  const toPlace = [...frontUnits, ...backUnits];
+  const needed = capacity - currentBoard.length;
+  let placed = 0;
 
-  // Then place back-line units
-  for (const unit of backUnits) {
-    if (newBoard.length >= capacity) break;
-    const backIdx = newBoard.length - (frontUnits.length > 0 ? frontUnits.filter((_, i) =>
-      newBoard.length > currentBoard.length + i).length : 0);
-    const slot = backIdx < BACK_ROWS.length ? BACK_ROWS[backIdx] : BACK_ROWS[BACK_ROWS.length - 1];
-    newBoard.push({ ...unit, position: { q: slot, r: 0 } });
-    placed = true;
+  for (let i = 0; i < toPlace.length && placed < needed; i++) {
+    const unit = toPlace[i];
+    const isFront = i < frontUnits.length;
+    const row = isFront ? FRONT_ROWS[placed % FRONT_ROWS.length] : BACK_ROWS[placed % BACK_ROWS.length];
+    const col = placed % 7; // spread across columns
+    newBoard.push({ ...unit, position: { q: col, r: row } });
+    placed++;
   }
-
-  if (!placed && newBoard.length === currentBoard.length) return player;
 
   // Units on bench that weren't placed stay on bench
   const placedIds = new Set(newBoard.map(u => u.id));
@@ -200,9 +191,10 @@ export function aiTakeTurn(player: Player): Player {
 
   const shop = generateShop(player);
   let currentPlayer = { ...player };
+  let currentShop = [...shop];
 
   // 1. Score and buy best units
-  const buyableSlots = shop
+  const buyableSlots = currentShop
     .filter(s => s !== null && !s.locked)
     .map((slot, originalIndex) => ({ slot, originalIndex }));
 
@@ -220,7 +212,7 @@ export function aiTakeTurn(player: Player): Player {
     if (currentPlayer.bench.length >= MAX_BENCH_SIZE) break;
 
     // Only buy if we can afford it and have enough gold left for possible level/reroll
-    const slot = shop[originalIndex];
+    const slot = currentShop[originalIndex];
     if (!slot || slot.locked) continue;
     if (currentPlayer.gold < slot.cost) continue;
 
@@ -228,9 +220,10 @@ export function aiTakeTurn(player: Player): Player {
     const minGoldAfterBuy = weights.economyWeight > 0.4 ? 2 : 0;
     if (currentPlayer.gold - slot.cost < minGoldAfterBuy) continue;
 
-    const result = buyUnit(currentPlayer, shop, originalIndex);
+    const result = buyUnit(currentPlayer, currentShop, originalIndex);
     if (result) {
       currentPlayer = result.player;
+      currentShop = result.shop as ShopSlot[];
     }
   }
 

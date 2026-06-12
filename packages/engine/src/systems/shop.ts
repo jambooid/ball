@@ -1,7 +1,7 @@
 import type { Player, ShopSlot, Unit } from '../types';
 import type { UnitDefinition } from '../types';
 import { createUnit } from '../state';
-import { getUnitsByCost } from '../data/units';
+import { getUnitsByCost, getUnitDefinition } from '../data/units';
 
 // ─── Cost Distribution by Player Level ─────────────────
 
@@ -127,9 +127,10 @@ export function rerollShop(player: Player): RerollResult | null {
  * (A 2★ unit costs the equivalent of 3 tier-1 copies, but refunds at 2x the base cost.)
  */
 function getSellPrice(unit: Unit): number {
-  // Use starLevel as a multiplier on base unit cost
-  const defCost = unit.starLevel; // starLevel is a good approximation
-  return unit.starLevel;
+  const def = getUnitDefinition(unit.definitionId);
+  if (!def) return 1;
+  // Base cost × star level (1★ = cost, 2★ = 2×cost, 3★ = 3×cost)
+  return def.cost * unit.starLevel;
 }
 
 /**

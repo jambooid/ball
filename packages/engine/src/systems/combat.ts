@@ -87,13 +87,14 @@ export function resolveCombatTick(
   teamAUnits: Unit[],
   teamBUnits: Unit[],
   tick: number,
-): { teamA: Unit[]; teamB: Unit[]; events: BattleEvent[] } {
+  cooldownsA?: Map<string, number>,
+  cooldownsB?: Map<string, number>,
+): { teamA: Unit[]; teamB: Unit[]; events: BattleEvent[]; cooldownsA: Map<string, number>; cooldownsB: Map<string, number> } {
   const events: BattleEvent[] = [];
 
-  // Attach a private _cooldown tracker if not present.
-  // We use a plain mutable object approach rather than wrapping in a class.
-  const cooldownsA = new Map<string, number>();
-  const cooldownsB = new Map<string, number>();
+  // Use provided cooldown maps or create fresh ones (backward compatible)
+  const cdA = cooldownsA ?? new Map<string, number>();
+  const cdB = cooldownsB ?? new Map<string, number>();
 
   // Helper: attempt an attack from one unit against the given enemies
   const attemptAttack = (
@@ -157,13 +158,13 @@ export function resolveCombatTick(
   // Process team A attacks first, then team B
   let resultB = teamBUnits;
   for (const unit of teamAUnits) {
-    resultB = attemptAttack(unit, resultB, cooldownsA);
+    resultB = attemptAttack(unit, resultB, cdA);
   }
 
   let resultA = teamAUnits;
   for (const unit of teamBUnits) {
-    resultA = attemptAttack(unit, resultA, cooldownsB);
+    resultA = attemptAttack(unit, resultA, cdB);
   }
 
-  return { teamA: resultA, teamB: resultB, events };
+  return { teamA: resultA, teamB: resultB, events, cooldownsA: cdA, cooldownsB: cdB };
 }

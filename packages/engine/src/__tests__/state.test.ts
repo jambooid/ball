@@ -152,15 +152,15 @@ describe('applySynergyBonuses', () => {
 
 describe('getLevelXpRequirement', () => {
   it.each([
-    [1, 2],
-    [2, 4],
-    [3, 8],
-    [4, 16],
+    [1, 4],
+    [2, 8],
+    [3, 12],
+    [4, 18],
     [5, 24],
-    [6, 32],
-    [7, 40],
-    [8, 50],
-    [9, 60],
+    [6, 30],
+    [7, 36],
+    [8, 44],
+    [9, 52],
     [10, 0],
   ] as const)('level %i requires %i XP', (level, expected) => {
     expect(getLevelXpRequirement(level)).toBe(expected);

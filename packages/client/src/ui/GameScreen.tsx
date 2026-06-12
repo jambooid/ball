@@ -11,7 +11,7 @@ import UnitInfoPanel from './UnitInfoPanel';
 interface Props { gameState: GameState; }
 
 export default function GameScreen({ gameState: initial }: Props) {
-  const { init, loop } = useGameEngine();
+  const { init, loop, placeUnit, removeUnit } = useGameEngine();
 
   useEffect(() => {
     init(initial);
@@ -23,11 +23,11 @@ export default function GameScreen({ gameState: initial }: Props) {
     <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', gridTemplateColumns: '1fr 280px', height: '100vh' }}>
       <div style={{ gridColumn: '1 / -1' }}><TopBar /></div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <PixiBoard />
+        <PixiBoard onPlaceUnit={placeUnit} />
         <BenchBar />
       </div>
       <div style={{ overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <UnitInfoPanel />
+        <UnitInfoPanel onRemoveUnit={removeUnit} />
         <SynergyPanel />
       </div>
       <div style={{ gridColumn: '1 / -1' }}><ShopPanel /></div>

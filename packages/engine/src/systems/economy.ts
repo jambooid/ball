@@ -1,4 +1,5 @@
 import type { Player } from '../types';
+import { getLevelXpRequirement } from '../state';
 
 /**
  * Calculate interest from gold — 10% of current gold, floored, capped at 5.
@@ -34,9 +35,6 @@ export function calculateIncome(player: Player, wonBattle: boolean): number {
   return base + interest + streakBonus + winBonus;
 }
 
-/** Experience points needed per level after the initial one. */
-const XP_PER_LEVEL: number[] = [4, 8, 12, 18, 24, 30, 36, 44, 52];
-
 /**
  * Apply end-of-round economy: add gold income (+ optional creep gold drops),
  * grant 1 XP, and handle level-up if the XP threshold is reached.
@@ -54,10 +52,10 @@ export function applyEconomy(
   xp += 1;
 
   // Level-up loop — carry over excess XP
-  while (xp >= xpToLevel) {
+  while (xp >= xpToLevel && level < 10) {
     xp -= xpToLevel;
     level += 1;
-    xpToLevel = XP_PER_LEVEL[Math.min(level - 1, XP_PER_LEVEL.length - 1)];
+    xpToLevel = getLevelXpRequirement(level);
   }
 
   return { ...player, gold, xp, level, xpToLevel };
