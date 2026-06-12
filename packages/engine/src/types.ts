@@ -137,7 +137,9 @@ export type GamePhase = 'LOBBY' | 'PREPARATION' | 'BATTLE' | 'RESULT' | 'GAME_OV
 export interface BattleEvent {
   type: 'attack' | 'ability_cast' | 'death' | 'damage_dealt' | 'heal';
   sourceId?: string;
+  sourceDefId?: string;
   targetId?: string;
+  targetDefId?: string;
   value?: number;
   tick: number;
 }

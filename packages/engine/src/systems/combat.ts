@@ -133,7 +133,9 @@ export function resolveCombatTick(
     events.push({
       type: 'damage_dealt',
       sourceId: attacker.id,
+      sourceDefId: attacker.definitionId,
       targetId: nearestEnemy.id,
+      targetDefId: nearestEnemy.definitionId,
       value: damage,
       tick,
     });
@@ -142,7 +144,9 @@ export function resolveCombatTick(
       events.push({
         type: 'death',
         sourceId: attacker.id,
+        sourceDefId: attacker.definitionId,
         targetId: nearestEnemy.id,
+        targetDefId: nearestEnemy.definitionId,
         value: 0,
         tick,
       });
