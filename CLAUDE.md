@@ -167,7 +167,8 @@ LOBBY → PREPARATION (30s) → BATTLE (combat ticks) → RESULT (3s) → PREPAR
 | `packages/client/src/stores/gameStore.ts` | Zustand game state store |
 
 ### Known Issues
-- **BattleLog shows "?" for dead unit names** (`BattleLog.tsx:15-18`): looks up unit definitions from post-battle state where dead units are already removed. Should store unit names in battle events, not look them up later.
+- **PixiJS board blank on some browsers** (`BoardRenderer.ts:20`): PixiJS v8 defaults to WebGPU-first, which can hang in browsers without WebGPU support (e.g., Safari). Fixed by adding `preference: 'webgl'` — skips WebGPU probe, goes directly to WebGL.
+- **BattleLog shows "?" for dead unit names** — FIXED: now stores `definitionId` in BattleEvent so names can be resolved from static unit data.
 
 ### Debugging Notes
 - Canvas won't render in headless mode (no WebGL) — that's expected. UI elements render fine.
