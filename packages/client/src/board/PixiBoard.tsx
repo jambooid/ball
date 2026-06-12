@@ -20,23 +20,31 @@ export default function PixiBoard({ onPlaceUnit }: Props) {
   useEffect(() => {
     if (!canvasRef.current) return;
     const canvas = canvasRef.current;
-    const renderer = new BoardRenderer(canvas);
 
-    renderer.init().then(() => {
-      if (!mountedRef.current) {
-        renderer.destroy();
-        return;
-      }
-      rendererRef.current = renderer;
-      const gs = useGameStore.getState().gameState;
-      const sel = useBoardStore.getState().selectedUnitId;
-      if (gs) renderer.render(gs, sel);
-    }).catch((err) => {
-      console.error('PixiJS init failed:', err);
+    // Defer PixiJS init to avoid blocking the game loop startup.
+    // WebGL context creation can synchronize with the browser compositor,
+    // potentially delaying requestAnimationFrame callbacks in some browsers.
+    const raf = requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      const renderer = new BoardRenderer(canvas);
+
+      renderer.init().then(() => {
+        if (!mountedRef.current) {
+          renderer.destroy();
+          return;
+        }
+        rendererRef.current = renderer;
+        const gs = useGameStore.getState().gameState;
+        const sel = useBoardStore.getState().selectedUnitId;
+        if (gs) renderer.render(gs, sel);
+      }).catch((err) => {
+        console.error('PixiJS init failed:', err);
+      });
     });
 
     return () => {
       mountedRef.current = false;
+      cancelAnimationFrame(raf);
       if (rendererRef.current) {
         rendererRef.current.destroy();
         rendererRef.current = null;

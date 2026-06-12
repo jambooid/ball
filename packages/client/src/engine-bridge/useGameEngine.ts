@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
@@ -109,6 +109,10 @@ export function useGameEngine() {
     b: Map<string, number>;
   }>({ a: new Map(), b: new Map() });
 
+  const tickCountRef = useRef(0);
+  // Separate React state to force re-renders even if Zustand subscription fails
+  const [, setTick] = useState(0);
+
   const init = useCallback((initialState?: GameState) => {
     let state = initialState;
     if (!state) {
@@ -134,6 +138,9 @@ export function useGameEngine() {
 
   const loop = useCallback((timestamp: number) => {
     try {
+    tickCountRef.current++;
+    if (typeof window !== 'undefined') (window as any).__dbgTick = tickCountRef.current;
+
     // Sync from Zustand store — components like ShopPanel write directly to it
     const storeState = useGameStore.getState().gameState;
     if (storeState && storeState !== engineRef.current) {
@@ -270,6 +277,7 @@ export function useGameEngine() {
 
     engineRef.current = next;
     setGameState(next);
+    setTick(tickCountRef.current); // force React re-render as safety net
 
     rafRef.current = requestAnimationFrame(loop);
     } catch (err) {
