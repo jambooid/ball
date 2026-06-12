@@ -1,0 +1,169 @@
+import type { Unit, BattleEvent } from '../types';
+import { hexDistance, hexNeighbors, isHexOnBoard } from '../hex';
+
+// ─── Damage Calculation ────────────────────────────────────
+
+/**
+ * Calculate final damage after armor reduction with ±10% random variance.
+ * Minimum damage is always 1.
+ */
+export function calculateDamage(rawDamage: number, armor: number): number {
+  const afterArmor = rawDamage - armor;
+  const base = Math.max(afterArmor, 1);
+  const variance = 0.9 + Math.random() * 0.2; // 0.9 to 1.1
+  return Math.max(Math.round(base * variance), 1);
+}
+
+// ─── Assassin Jump Resolution ──────────────────────────────
+
+/**
+ * Units with jumpToBackline leap to an adjacent hex near the farthest
+ * enemy unit, before the first tick of combat.
+ * Returns a new array with updated positions for jumping units.
+ */
+export function resolveAssassinJumps(
+  teamA: Unit[],
+  teamB: Unit[],
+): Unit[] {
+  if (teamB.length === 0) return teamA;
+
+  return teamA.map((unit) => {
+    if (!unit.jumpToBackline || !unit.position) return unit;
+
+    // Find the farthest enemy
+    let farthestEnemy: Unit | null = null;
+    let maxDist = -1;
+
+    for (const enemy of teamB) {
+      if (!enemy.position) continue;
+      const dist = hexDistance(unit.position, enemy.position);
+      if (dist > maxDist) {
+        maxDist = dist;
+        farthestEnemy = enemy;
+      }
+    }
+
+    if (!farthestEnemy || !farthestEnemy.position) return unit;
+
+    // Find an adjacent hex to the farthest enemy that is on the board
+    // and closest to the jumping unit's original position
+    const neighbors = hexNeighbors(farthestEnemy.position).filter(isHexOnBoard);
+
+    if (neighbors.length === 0) return unit;
+
+    // Pick the neighbor closest to our original position
+    let bestNeighbor = neighbors[0];
+    let bestDist = hexDistance(unit.position, bestNeighbor);
+
+    for (const n of neighbors) {
+      const d = hexDistance(unit.position, n);
+      if (d < bestDist) {
+        bestDist = d;
+        bestNeighbor = n;
+      }
+    }
+
+    return { ...unit, position: { ...bestNeighbor } };
+  });
+}
+
+// ─── Combat Tick Resolution ────────────────────────────────
+
+/**
+ * The cooldown interval (in ticks) between attacks = 60 / attackSpeed.
+ * tick 0 means the first tick — units start with cooldown 0 so they attack
+ * immediately.
+ */
+function getAttackCooldown(attackSpeed: number): number {
+  return Math.max(Math.round(60 / attackSpeed), 1);
+}
+
+/**
+ * Resolve a single combat tick.
+ * Each unit attacks the nearest enemy in range, if its cooldown has elapsed.
+ * Returns updated unit arrays plus battle events for this tick.
+ */
+export function resolveCombatTick(
+  teamAUnits: Unit[],
+  teamBUnits: Unit[],
+  tick: number,
+): { teamA: Unit[]; teamB: Unit[]; events: BattleEvent[] } {
+  const events: BattleEvent[] = [];
+
+  // Attach a private _cooldown tracker if not present.
+  // We use a plain mutable object approach rather than wrapping in a class.
+  const cooldownsA = new Map<string, number>();
+  const cooldownsB = new Map<string, number>();
+
+  // Helper: attempt an attack from one unit against the given enemies
+  const attemptAttack = (
+    attacker: Unit,
+    enemies: Unit[],
+    cooldowns: Map<string, number>,
+  ): Unit[] => {
+    if (!attacker.position) return enemies;
+
+    const currentCd = cooldowns.get(attacker.id) ?? 0;
+    if (currentCd > tick) return enemies;
+
+    // Find the nearest enemy within attack range
+    let nearestEnemy: Unit | null = null;
+    let nearestDist = Infinity;
+
+    for (const enemy of enemies) {
+      if (!enemy.position) continue;
+      const dist = hexDistance(attacker.position, enemy.position);
+      if (dist <= attacker.attackRange && dist < nearestDist) {
+        nearestDist = dist;
+        nearestEnemy = enemy;
+      }
+    }
+
+    if (!nearestEnemy) return enemies;
+
+    // Deal damage
+    const damage = calculateDamage(attacker.attackDamage, nearestEnemy.armor);
+    const nextCd = tick + getAttackCooldown(attacker.attackSpeed);
+    cooldowns.set(attacker.id, nextCd);
+
+    // Update the enemy HP
+    const newHp = Math.max(nearestEnemy.currentHp - damage, 0);
+
+    events.push({
+      type: 'damage_dealt',
+      sourceId: attacker.id,
+      targetId: nearestEnemy.id,
+      value: damage,
+      tick,
+    });
+
+    if (newHp <= 0) {
+      events.push({
+        type: 'death',
+        sourceId: attacker.id,
+        targetId: nearestEnemy.id,
+        value: 0,
+        tick,
+      });
+    }
+
+    return enemies.map((e) =>
+      e.id === nearestEnemy!.id
+        ? { ...e, currentHp: newHp }
+        : e,
+    );
+  };
+
+  // Process team A attacks first, then team B
+  let resultB = teamBUnits;
+  for (const unit of teamAUnits) {
+    resultB = attemptAttack(unit, resultB, cooldownsA);
+  }
+
+  let resultA = teamAUnits;
+  for (const unit of teamBUnits) {
+    resultA = attemptAttack(unit, resultA, cooldownsB);
+  }
+
+  return { teamA: resultA, teamB: resultB, events };
+}
