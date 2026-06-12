@@ -110,8 +110,11 @@ export function scoreShopUnit(unit: Unit, player: Player): number {
 
 // ─── Board Placement ────────────────────────────────────
 
-const FRONT_ROWS = [0, 1];
-const BACK_ROWS = [1, 2];
+// For AI (top side): all units placed at rows 1-2 (close to midline row 3)
+// Human units are at rows 4-5 (close to midline from bottom)
+// This ensures distance ≤ 3 for combat
+const FRONT_ROWS = [2, 2];
+const BACK_ROWS = [2, 1];
 
 const FRONT_CLASSES = new Set(['Warrior', 'Tank']);
 
@@ -155,7 +158,7 @@ function autoPlaceUnits(player: Player): Player {
     const unit = toPlace[i];
     const isFront = i < frontUnits.length;
     const row = isFront ? FRONT_ROWS[placed % FRONT_ROWS.length] : BACK_ROWS[placed % BACK_ROWS.length];
-    const col = placed % 7; // spread across columns
+    const col = 1 + (placed % 5); // columns 1-5 for overlap with human placement
     newBoard.push({ ...unit, position: { q: col, r: row } });
     placed++;
   }

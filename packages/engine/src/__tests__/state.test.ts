@@ -27,11 +27,11 @@ describe('createInitialState', () => {
     const aiPersonas = state.players.filter(p => !p.isHuman).map(p => p.persona);
     expect(new Set(aiPersonas).size).toBe(4);
   });
-  it('human starts at level 1 with 0 XP and 1 gold', () => {
+  it('human starts at level 1 with 0 XP and 3 gold', () => {
     const human = state.players.find(p => p.isHuman)!;
     expect(human.level).toBe(1);
     expect(human.xp).toBe(0);
-    expect(human.gold).toBe(1);
+    expect(human.gold).toBe(3);
   });
   it('starts with empty shop at round 0', () => {
     expect(state.shop.length).toBe(0);

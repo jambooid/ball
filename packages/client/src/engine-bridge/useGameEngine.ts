@@ -36,9 +36,7 @@ function placeUnitOnBoard(state: GameState, unitId: string, hex: HexCoord): Game
 
     if (existingAtHex) {
       // Swap: bench unit goes to hex, existing unit goes to bench
-      newBoard = newBoard.map(u =>
-        u.id === existingAtHex!.id ? { ...u, position: null } : u
-      );
+      newBoard = newBoard.filter(u => u.id !== existingAtHex!.id);
       newBoard.push({ ...unit, position: { ...hex } });
       newBench.push({ ...existingAtHex, position: null });
     } else {
@@ -168,7 +166,7 @@ export function useGameEngine() {
           const toPlace = human.bench.slice(0, Math.min(human.level, human.bench.length));
           humanBoard = toPlace.map((u, i) => ({
             ...u,
-            position: { q: 1 + (i % 5), r: 4 + Math.floor(i / 5) },
+            position: { q: 1 + (i % 5), r: 4 },
           }));
           next = {
             ...next,
