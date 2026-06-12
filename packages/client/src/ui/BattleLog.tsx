@@ -12,12 +12,12 @@ export default function BattleLog() {
       <h4 style={{ color: '#e94560', marginBottom: 4 }}>Battle Log</h4>
       {recent.map((e, i) => {
         if (e.type === 'attack' || e.type === 'damage_dealt') {
-          const srcName = getUnitDefinition(e.sourceDefId)?.name ?? '?';
-          const tgtName = getUnitDefinition(e.targetDefId)?.name ?? '?';
+          const srcName = getUnitDefinition(e.sourceDefId ?? '')?.name ?? '?';
+          const tgtName = getUnitDefinition(e.targetDefId ?? '')?.name ?? '?';
           return <div key={i} style={{ color: '#aaa' }}>{srcName} → {tgtName} (t{e.tick})</div>;
         }
         if (e.type === 'death') {
-          const name = getUnitDefinition(e.targetDefId)?.name ?? '?';
+          const name = getUnitDefinition(e.targetDefId ?? '')?.name ?? '?';
           return <div key={i} style={{ color: '#e74c3c' }}>💀 {name} died (t{e.tick})</div>;
         }
         return null;

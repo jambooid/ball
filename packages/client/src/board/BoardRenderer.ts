@@ -30,6 +30,18 @@ export class BoardRenderer {
     this.app.stage.addChild(this.boardLayer);
     this.app.stage.addChild(this.unitLayer);
     this.app.stage.addChild(this.overlayLayer);
+
+    // DIAGNOSTIC: draw a bright red rect to verify rendering works
+    const test = new Graphics();
+    test.rect(10, 10, 100, 60);
+    test.fill({ color: 0xff0000, alpha: 1 });
+    this.app.stage.addChild(test);
+    const test2 = new Graphics();
+    test2.rect(120, 10, 100, 60);
+    test2.fill({ color: 0x00ff00, alpha: 1 });
+    this.app.stage.addChild(test2);
+    console.log('[BoardRenderer] init complete, test rects drawn, stage children:', this.app.stage.children.length);
+
     this.drawBoard();
   }
 
