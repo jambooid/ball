@@ -134,6 +134,11 @@ export function useGameEngine() {
 
   const loop = useCallback((timestamp: number) => {
     try {
+    // Sync from Zustand store — components like ShopPanel write directly to it
+    const storeState = useGameStore.getState().gameState;
+    if (storeState && storeState !== engineRef.current) {
+      engineRef.current = storeState;
+    }
     const state = engineRef.current;
     if (!state || state.phase === 'GAME_OVER') return;
 
@@ -156,6 +161,10 @@ export function useGameEngine() {
     // During BATTLE, resolve combat
     if (next.phase === 'BATTLE') {
       const human = next.players.find(p => p.isHuman)!;
+      // Skip battle if human is already eliminated
+      if (human.status === 'eliminated') {
+        next = transition(next, 'RESULT');
+      } else {
       const opponent = next.players.find(p => !p.isHuman && p.status === 'alive');
       if (!opponent) {
         next = transition(next, 'RESULT');
@@ -244,6 +253,7 @@ export function useGameEngine() {
         } else {
           next = transition(next, 'RESULT');
         }
+      }
       }
     }
 
