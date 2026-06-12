@@ -1,6 +1,7 @@
 {
   "name": "ball",
   "private": true,
+  "type": "module",
   "workspaces": [
     "packages/shared",
     "packages/engine",
