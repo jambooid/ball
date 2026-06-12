@@ -1,0 +1,50 @@
+import { useGameStore } from '../stores/gameStore';
+import { useBoardStore } from '../stores/boardStore';
+import { getUnitDefinition, sellUnit } from '@ball/engine';
+
+export default function UnitInfoPanel() {
+  const gameState = useGameStore((s) => s.gameState);
+  const setGameState = useGameStore((s) => s.setGameState);
+  const selectedUnitId = useBoardStore((s) => s.selectedUnitId);
+  if (!gameState || !selectedUnitId) return null;
+
+  const human = gameState.players.find(p => p.isHuman)!;
+  const unit = [...human.board, ...human.bench].find(u => u.id === selectedUnitId);
+  if (!unit) return null;
+
+  const def = getUnitDefinition(unit.definitionId);
+  if (!def) return null;
+
+  const handleSell = () => {
+    const updated = sellUnit(human, unit.id);
+    setGameState({
+      ...gameState,
+      players: gameState.players.map(p => p.id === human.id ? updated : p),
+    });
+  };
+
+  return (
+    <div style={{ padding: 12, background: '#16213e', borderRadius: 8, marginBottom: 8 }}>
+      <h3 style={{ color: '#e94560', marginBottom: 8 }}>{def.name}</h3>
+      <div style={{ fontSize: 12, lineHeight: 1.8 }}>
+        <div>Race: <strong>{def.race}</strong></div>
+        <div>Class: <strong>{def.class}</strong></div>
+        <div>Cost: <span style={{ color: '#ffd700' }}>💰{def.cost}</span></div>
+        <div>Star: {'⭐'.repeat(unit.starLevel)}</div>
+        <div>HP: {unit.currentHp}/{unit.maxHp}</div>
+        <div>Attack: {unit.attackDamage}</div>
+        <div>Armor: {unit.armor}</div>
+        <div>Speed: {unit.attackSpeed}/s</div>
+        <div>Range: {unit.attackRange} hex</div>
+        {def.ability && (
+          <div style={{ marginTop: 4, padding: 4, background: '#0f3460', borderRadius: 4 }}>
+            <strong>{def.ability.name}</strong>: {def.ability.description}
+          </div>
+        )}
+      </div>
+      <button onClick={handleSell} style={{ marginTop: 8, padding: '4px 12px', background: '#e74c3c', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>
+        Sell ({def.cost}g)
+      </button>
+    </div>
+  );
+}
