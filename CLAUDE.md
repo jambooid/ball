@@ -72,7 +72,7 @@ async function main() {
   // Expected: "Auto Chess"
 
   // 3. Start game
-  await page.locator('button', { hasText: 'Start Game' }).click();
+  await page.locator('button', { hasText: 'Start' }).click();
   await page.waitForTimeout(2000);
   let body = await getBodyText(page);
   // Should show: "Round 1 — PREPARATION", "❤️ 100 💰 3 Lv1", shop items, timer
@@ -125,7 +125,7 @@ node verify-game.mjs
 
 | What | How to Target |
 |---|---|
-| Start Game button | `page.locator('button', { hasText: 'Start Game' })` |
+| Start button | `page.locator('button', { hasText: 'Start' })` |
 | Shop card (to buy) | `page.evaluate` + find `div[style.cursor=pointer]` with `💰` in text, excluding "End Turn"/"Reroll"/"Buy XP" |
 | Bench unit | Div with cursor:pointer, HP pattern like `60/60`, text length < 30 |
 | Board canvas | `page.locator('canvas').first()` — 560×560 |
@@ -136,7 +136,7 @@ node verify-game.mjs
 
 ### Expected Behavior Checklist
 
-- [ ] Lobby: title "Auto Chess", Start button
+- [ ] Lobby: title "Auto Chess", Start button (labeled "Start")
 - [ ] PREPARATION: Round shown, 30s timer counting down, 5 players displayed
 - [ ] Shop: 5 random units with name/race/class/star/cost
 - [ ] Buy: gold decreases, unit appears on bench with HP

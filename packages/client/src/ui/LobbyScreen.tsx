@@ -23,7 +23,7 @@ export default function LobbyScreen({ onStart }: Props) {
         <p>💰 Full economy: gold, interest, streaks, leveling</p>
       </div>
       <button onClick={handleStart} style={{ padding: '16px 48px', fontSize: 20, fontWeight: 'bold', background: '#e94560', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', marginTop: 16 }}>
-        Start Game
+        Start
       </button>
     </div>
   );
