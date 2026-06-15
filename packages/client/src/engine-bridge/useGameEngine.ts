@@ -286,23 +286,6 @@ export function useGameEngine() {
             const humanWon = aAlive > 0;
             next = transition(next, 'RESULT');
 
-            // Restore pre-battle boards — units come back to life at original positions
-            const pre = preBattleRef.current;
-            if (pre) {
-              next = {
-                ...next,
-                players: next.players.map(p => {
-                  if (p.id === human.id) {
-                    return { ...p, board: pre.humanBoard, bench: pre.humanBench };
-                  }
-                  if (p.id === pre.opponentId) {
-                    return { ...p, board: pre.opponentBoard };
-                  }
-                  return p;
-                }),
-              };
-            }
-
             next = {
               ...next,
               players: next.players.map(p => {
@@ -335,8 +318,27 @@ export function useGameEngine() {
       }
     }
 
-    // Every alive player gains +1 XP per round (entering RESULT)
+    // On entering RESULT: restore pre-battle boards (all BATTLE→RESULT paths)
     if (next.phase === 'RESULT' && state.phase !== 'RESULT') {
+      const pre = preBattleRef.current;
+      if (pre) {
+        const humanId = next.players.find(p => p.isHuman)?.id;
+        next = {
+          ...next,
+          players: next.players.map(p => {
+            if (p.id === humanId) {
+              return { ...p, board: pre.humanBoard, bench: pre.humanBench };
+            }
+            if (p.id === pre.opponentId) {
+              return { ...p, board: pre.opponentBoard };
+            }
+            return p;
+          }),
+        };
+        preBattleRef.current = null;
+      }
+
+      // Every alive player gains +1 XP per round
       next = {
         ...next,
         players: next.players.map(p => {
