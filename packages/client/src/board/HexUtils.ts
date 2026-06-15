@@ -24,13 +24,30 @@ export function hexToBoardPixel(hex: HexCoord): { x: number; y: number } {
   return { x: x + BOARD_OFFSET_X, y: y + BOARD_OFFSET_Y };
 }
 
-/** Convert canvas click coordinates back to hex coordinates. */
+/**
+ * Convert canvas click coordinates back to hex coordinates (odd-q offset).
+ *
+ * Forward (hexToPixel):  x = HEX_SIZE * √3 * (q + 0.5*(r&1)),  y = HEX_SIZE * 3/2 * r
+ * Inverse: compute r first (y independent of parity), then correct q for odd-row shift.
+ */
 export function pixelToHex(boardX: number, boardY: number): HexCoord {
   const x = boardX - BOARD_OFFSET_X;
   const y = boardY - BOARD_OFFSET_Y;
-  const q = (Math.sqrt(3) / 3 * x - 1 / 3 * y) / HEX_SIZE;
-  const r = (2 / 3 * y) / HEX_SIZE;
-  return hexRound({ q, r });
+
+  // y → r is parity-independent
+  const rFrac = (2 / 3) * y / HEX_SIZE;
+  const r = Math.round(rFrac);
+
+  // x → q: undo the odd-q horizontal shift for odd-numbered rows
+  const parity = r & 1;
+  const qFrac = x / (HEX_SIZE * Math.sqrt(3)) - 0.5 * parity;
+
+  // Use hexRound for boundary snapping, then clamp to board
+  const result = hexRound({ q: qFrac, r: rFrac });
+  return {
+    q: Math.max(0, Math.min(BOARD_COLS - 1, result.q)),
+    r: Math.max(0, Math.min(BOARD_ROWS - 1, result.r)),
+  };
 }
 
 function hexRound(hex: HexCoord): HexCoord {
