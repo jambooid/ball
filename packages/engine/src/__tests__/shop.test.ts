@@ -50,11 +50,27 @@ describe('buyUnit', () => {
     expect(buyUnit(player({ gold: 0 }), [{ unit, cost: 5, locked: false }], 0)).toBeNull();
   });
 
-  it('returns null when bench full (8 units)', () => {
+  it('returns null when bench full and no combine possible', () => {
     const def = getUnitDefinition('human_warrior')!;
     const unit = createUnit(def, 'p1');
-    const fullBench = Array.from({ length: 8 }, (_, i) => ({ ...unit, id: `u${i}` }));
+    // 8 different units — no combine triggers
+    const fullBench = Array.from({ length: 8 }, (_, i) => {
+      const u = createUnit(def, 'p1');
+      return { ...u, id: `diff_${i}`, definitionId: `diff_unit_${i}` };
+    });
     expect(buyUnit(player({ bench: fullBench }), [{ unit, cost: 1, locked: false }], 0)).toBeNull();
+  });
+
+  it('succeeds when bench full but 3 copies combine into higher star', () => {
+    const def = getUnitDefinition('human_warrior')!;
+    const unit = createUnit(def, 'p1');
+    // 8 identical units — adding the 9th triggers a 3→1 combine
+    const fullBench = Array.from({ length: 8 }, (_, i) => ({ ...unit, id: `u${i}` }));
+    const result = buyUnit(player({ bench: fullBench }), [{ unit, cost: 1, locked: false }], 0);
+    expect(result).not.toBeNull();
+    // After combine: 3 × 1★ → 1 × 2★, leaving 6 × 1★ + 1 × 2★ = 7 units on bench
+    expect(result!.player.bench.length).toBe(7);
+    expect(result!.player.bench.some(u => u.starLevel === 2)).toBe(true);
   });
 
   it('clears the purchased shop slot', () => {

@@ -1,13 +1,25 @@
 import { useGameStore } from '../stores/gameStore';
 import { getUnitDefinition, buyUnit, rerollShop, transition, getLevelXpRequirement } from '@ball/engine';
 import type { ShopSlot } from '@ball/engine';
+import { useMemo } from 'react';
 
 export default function ShopPanel() {
   const gameState = useGameStore((s) => s.gameState);
   const setGameState = useGameStore((s) => s.setGameState);
-  if (!gameState || gameState.phase !== 'PREPARATION') return null;
 
-  const human = gameState.players.find(p => p.isHuman)!;
+  const human = gameState?.players.find(p => p.isHuman);
+
+  // Collect active synergy names for shop highlighting
+  const activeSynergyNames = useMemo(() => {
+    const names = new Set<string>();
+    if (!human) return names;
+    for (const s of human.synergies) {
+      names.add(s.name);
+    }
+    return names;
+  }, [human?.synergies]);
+
+  if (!gameState || gameState.phase !== 'PREPARATION' || !human) return null;
 
   const handleBuy = (slotIndex: number) => {
     const result = buyUnit(human, gameState.shop, slotIndex);
@@ -58,8 +70,24 @@ export default function ShopPanel() {
             return <div key={i} style={{ width: 80, height: 100, background: '#16213e', borderRadius: 4 }} />;
           }
           const def = getUnitDefinition(slot.unit.definitionId);
+          // Check if this unit's race or class matches any active synergy
+          const matchesSynergy = activeSynergyNames.has(def?.race ?? '') || activeSynergyNames.has(def?.class ?? '');
           return (
-            <div key={i} onClick={() => handleBuy(i)} style={{ width: 80, padding: 8, background: '#16213e', borderRadius: 4, textAlign: 'center', cursor: 'pointer', border: '1px solid #333' }}>
+            <div key={i} onClick={() => handleBuy(i)} style={{
+              width: 80, padding: 8, background: '#16213e', borderRadius: 4,
+              textAlign: 'center', cursor: 'pointer',
+              border: matchesSynergy ? '2px solid #2ecc71' : '1px solid #333',
+              boxShadow: matchesSynergy ? '0 0 8px rgba(46, 204, 113, 0.4)' : 'none',
+              position: 'relative',
+            }}>
+              {matchesSynergy && (
+                <div style={{
+                  position: 'absolute', top: -2, right: -2,
+                  background: '#2ecc71', color: '#000', fontSize: 8,
+                  padding: '1px 4px', borderRadius: '0 4px 0 4px',
+                  fontWeight: 'bold',
+                }}>SYN</div>
+              )}
               <div style={{ fontSize: 11, fontWeight: 'bold' }}>{def?.name ?? '?'}</div>
               <div style={{ fontSize: 10, color: '#aaa' }}>{def?.race} {def?.class}</div>
               <div style={{ fontSize: 9, color: '#ffd700' }}>{'⭐'.repeat(slot.unit.starLevel)}</div>

@@ -79,12 +79,16 @@ export function buyUnit(
   if (!slot || slot.locked) return null;
 
   if (player.gold < slot.cost) return null;
-  if (player.bench.length >= MAX_BENCH_SIZE) return null;
+  // Allow purchase if bench has room OR the new unit would complete a 3-copy combine
+  const preCombineBench = [...player.bench, slot.unit];
+  const { units: combinedBench, upgraded } = combineUnits(preCombineBench);
+  // If no upgrade happened and bench was already full, reject
+  if (!upgraded && player.bench.length >= MAX_BENCH_SIZE) return null;
 
   const updatedPlayer: Player = {
     ...player,
     gold: player.gold - slot.cost,
-    bench: [...player.bench, slot.unit],
+    bench: combinedBench,
   };
 
   const updatedShop: (ShopSlot | null)[] = [...shop];
