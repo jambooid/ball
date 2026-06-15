@@ -307,6 +307,62 @@ async function main() {
     totalChecks += s3.checks; totalPassed += s3.passed;
 
     // ═══════════════════════════════════════════════════════════
+    // Phase 4: Round 2 — second battle
+    // ═══════════════════════════════════════════════════════════
+    console.log('\n── Phase 4: Round 2 Battle ──');
+    resetCounters();
+
+    // We're back at PREPARATION round 2. Buy a unit and go again.
+    const round2Gold = getGold(body);
+    const bought2 = await page.evaluate(() => {
+      const divs = document.querySelectorAll('div');
+      for (const d of divs) {
+        if (d.style.cursor === 'pointer' && (d.textContent || '').includes('💰')) {
+          const t = (d.textContent || '').trim();
+          if (!t.includes('End Turn') && !t.includes('Reroll')
+              && !t.includes('Buy XP') && !t.startsWith('💰') && t.length < 80) {
+            d.click();
+            return t.substring(0, 60);
+          }
+        }
+      }
+      return null;
+    });
+    await page.waitForTimeout(500);
+
+    // End Turn round 2
+    console.log('  ℹ️  Ending turn round 2...');
+    await page.locator('button', { hasText: 'End Turn' }).click({ force: true });
+
+    let round2Battle = false;
+    let round2Result = false;
+    let reachedRound3 = false;
+
+    for (let i = 0; i < 25; i++) {
+      await page.waitForTimeout(1000);
+      body = await getText(page);
+      const p = getPhase(body);
+      const r = getRound(body);
+      if (p === 'BATTLE') round2Battle = true;
+      if (p === 'RESULT') round2Result = true;
+      if (r >= 3 && p === 'PREPARATION') {
+        reachedRound3 = true;
+        break;
+      }
+      if (p === 'GAME_OVER') break;
+    }
+
+    ok('Round 2 BATTLE occurred', round2Battle,
+      round2Battle ? 'yes' : 'battle not seen in 25s');
+    ok('Round 2 battle ended (RESULT)', round2Result,
+      round2Result ? 'yes' : 'battle did not finish');
+    ok('Round 3 PREPARATION reached', reachedRound3,
+      reachedRound3 ? 'yes' : `round=${getRound(body)} phase=${getPhase(body)}`);
+
+    const s4 = phaseSummary('Phase 4');
+    totalChecks += s4.checks; totalPassed += s4.passed;
+
+    // ═══════════════════════════════════════════════════════════
     // Verdict
     // ═══════════════════════════════════════════════════════════
     console.log(`\n══════════════════════════════════`);
@@ -314,7 +370,9 @@ async function main() {
 
     const ok_ = criticalErrors.length === 0
       && phasesSeen.has('BATTLE')
-      && returnedToPrep;
+      && returnedToPrep
+      && round2Battle
+      && reachedRound3;
 
     if (ok_) {
       console.log(`  VERDICT: ALL CLEAR ✅`);
