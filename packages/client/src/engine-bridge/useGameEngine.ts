@@ -215,37 +215,45 @@ export function useGameEngine() {
           // Use !preBattleRef.current instead of state.phase !== 'BATTLE' because
           // when End Turn is clicked, the Zustand store transitions to BATTLE first,
           // then the loop syncs engineRef ← store, so state.phase is already BATTLE.
-          if (!preBattleRef.current) {
+          const isFirstBattleTick = !preBattleRef.current;
+          if (isFirstBattleTick) {
             cooldownsRef.current = { a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() };
 
-            // Apply synergy bonuses to units for this battle only
-            const humanSynergyEffects = human.synergies.map(s => s.threshold.effect);
-            const oppSynergyEffects = opponent.synergies.map(s => s.threshold.effect);
+            // Use the current human bench from next (may have been auto-placed),
+            // not the stale `human` variable captured before auto-place.
+            const currentHuman = next.players.find(p => p.id === human.id)!;
 
+            // Save UNBUFFED originals so restored units keep base stats.
+            // Synergy bonuses are applied to combat copies only, preventing
+            // stat stacking across rounds.
             preBattleRef.current = {
-              humanBoard: hBoard.map(u =>
-                applySynergyBonuses(
-                  { ...u, position: u.position ? { ...u.position } : null },
-                  humanSynergyEffects,
-                )),
-              humanBench: human.bench.map(u => ({ ...u, position: null })),
+              humanBoard: hBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
+              humanBench: currentHuman.bench.map(u => ({ ...u, position: null })),
               opponentId: opponent.id,
-              opponentBoard: oBoard.map(u =>
-                applySynergyBonuses(
-                  { ...u, position: u.position ? { ...u.position } : null },
-                  oppSynergyEffects,
-                )),
+              opponentBoard: oBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
             };
           }
 
-          // ── Run combat on synergy-buffed copies ──
-          // First tick: use pre-battle boards (with synergy bonuses applied).
-          // Later ticks: use the ongoing combat state stored in the player boards.
-          let teamA = state.phase !== 'BATTLE'
-            ? (preBattleRef.current?.humanBoard ?? hBoard)
+          // ── Run combat ──
+          // First tick: create synergy-buffed copies fresh from base stats.
+          // Later ticks: reuse the ongoing combat state stored in player boards.
+          // Compute synergy effects from the actual combat boards
+          // (not player.synergies, which may be stale if auto-place fired)
+          const humanSynergyEffects = calculateSynergies(hBoard).map(s => s.threshold.effect);
+          const oppSynergyEffects = calculateSynergies(oBoard).map(s => s.threshold.effect);
+          let teamA = isFirstBattleTick
+            ? hBoard.map(u =>
+                applySynergyBonuses(
+                  { ...u, position: u.position ? { ...u.position } : null },
+                  humanSynergyEffects,
+                ))
             : hBoard;
-          let teamB = state.phase !== 'BATTLE'
-            ? (preBattleRef.current?.opponentBoard ?? oBoard)
+          let teamB = isFirstBattleTick
+            ? oBoard.map(u =>
+                applySynergyBonuses(
+                  { ...u, position: u.position ? { ...u.position } : null },
+                  oppSynergyEffects,
+                ))
             : oBoard;
 
           // Phase 1: Movement
