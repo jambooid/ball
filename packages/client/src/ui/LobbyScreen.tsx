@@ -15,7 +15,7 @@ export default function LobbyScreen({ onStart }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 24 }}>
       <h1 style={{ fontSize: 48, color: '#e94560' }}>Auto Chess</h1>
-      <p style={{ color: '#aaa', maxWidth: 400, textAlign: 'center' }}>Build your army, trigger synergies, and defeat 4 AI opponents on a 7×7 hexagonal battlefield.</p>
+      <p style={{ color: '#aaa', maxWidth: 400, textAlign: 'center' }}>Build your army, trigger synergies, and defeat 4 AI opponents on an 8×7 hexagonal battlefield.</p>
       <div style={{ color: '#aaa', fontSize: 14, marginTop: 16 }}>
         <p>⚔️ 30+ unique units across 5 races and 6 classes</p>
         <p>🔷 Hex grid board — positioning matters</p>
