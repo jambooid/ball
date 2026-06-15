@@ -135,7 +135,7 @@ export interface ShopSlot {
 export type GamePhase = 'LOBBY' | 'PREPARATION' | 'BATTLE' | 'RESULT' | 'GAME_OVER';
 
 export interface BattleEvent {
-  type: 'attack' | 'ability_cast' | 'death' | 'damage_dealt' | 'heal';
+  type: 'attack' | 'ability_cast' | 'death' | 'damage_dealt' | 'crit_damage' | 'dodge' | 'heal';
   sourceId?: string;
   sourceDefId?: string;
   targetId?: string;

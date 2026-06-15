@@ -74,6 +74,16 @@ export default function PixiBoard({ onPlaceUnit }: Props) {
                 target.position.q, target.position.r,
                 `-${ev.value}`, '#e74c3c',
               );
+            } else if (ev.type === 'crit_damage') {
+              rendererRef.current.addFloatingText(
+                target.position.q, target.position.r,
+                `-${ev.value} CRIT`, '#ffd700',
+              );
+            } else if (ev.type === 'dodge') {
+              rendererRef.current.addFloatingText(
+                target.position.q, target.position.r,
+                'MISS', '#aaaaaa',
+              );
             } else if (ev.type === 'death') {
               rendererRef.current.addFloatingText(
                 target.position.q, target.position.r,

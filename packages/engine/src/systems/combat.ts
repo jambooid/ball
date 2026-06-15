@@ -144,17 +144,22 @@ export function moveUnitsTowardEnemy(
 // ─── Combat Tick Resolution ────────────────────────────────
 
 /**
- * The cooldown interval (in ticks) between attacks = 60 / attackSpeed.
+ * The cooldown interval (in ticks) between attacks = 60 / effectiveAttackSpeed.
+ * Effective attack speed includes Beast synergy bonus (percentage).
  * tick 0 means the first tick — units start with cooldown 0 so they attack
  * immediately.
  */
-function getAttackCooldown(attackSpeed: number): number {
-  return Math.max(Math.round(60 / attackSpeed), 1);
+function getAttackCooldown(unit: Unit): number {
+  const bonus = (unit.attackSpeedBonus ?? 0) / 100;
+  const effectiveSpeed = unit.attackSpeed * (1 + bonus);
+  return Math.max(Math.round(60 / effectiveSpeed), 1);
 }
 
 /**
  * Resolve a single combat tick.
  * Each unit attacks the nearest enemy in range, if its cooldown has elapsed.
+ * Supports: dodge (Elf synergy), crit (Archer/Assassin synergies),
+ * attack speed bonus (Beast synergy).
  * Returns updated unit arrays plus battle events for this tick.
  */
 export function resolveCombatTick(
@@ -196,16 +201,44 @@ export function resolveCombatTick(
 
     if (!nearestEnemy) return enemies;
 
-    // Deal damage
-    const damage = calculateDamage(attacker.attackDamage, nearestEnemy.armor);
-    const nextCd = tick + getAttackCooldown(attacker.attackSpeed);
+    // Apply attack cooldown (including Beast synergy attack speed bonus)
+    const nextCd = tick + getAttackCooldown(attacker);
     cooldowns.set(attacker.id, nextCd);
+
+    // ── Dodge check (Elf synergy) ──
+    if ((nearestEnemy.dodgeChance ?? 0) > 0) {
+      if (Math.random() * 100 < nearestEnemy.dodgeChance) {
+        events.push({
+          type: 'dodge',
+          sourceId: attacker.id,
+          sourceDefId: attacker.definitionId,
+          targetId: nearestEnemy.id,
+          targetDefId: nearestEnemy.definitionId,
+          value: 0,
+          tick,
+        });
+        return enemies; // Dodged — no damage dealt
+      }
+    }
+
+    // ── Damage calculation ──
+    let damage = calculateDamage(attacker.attackDamage, nearestEnemy.armor);
+    let isCrit = false;
+
+    // ── Crit check (Archer synergy + Assassin synergy) ──
+    if ((attacker.critChance ?? 0) > 0) {
+      if (Math.random() * 100 < attacker.critChance) {
+        const critMultiplier = 1.5 + (attacker.critDamageBonus ?? 0) / 100;
+        damage = Math.round(damage * critMultiplier);
+        isCrit = true;
+      }
+    }
 
     // Update the enemy HP
     const newHp = Math.max(nearestEnemy.currentHp - damage, 0);
 
     events.push({
-      type: 'damage_dealt',
+      type: isCrit ? 'crit_damage' : 'damage_dealt',
       sourceId: attacker.id,
       sourceDefId: attacker.definitionId,
       targetId: nearestEnemy.id,
