@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
+  moveUnitsTowardEnemy,
 } from '@ball/engine';
 import type { GameState, HexCoord } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
@@ -107,7 +108,9 @@ export function useGameEngine() {
   const cooldownsRef = useRef<{
     a: Map<string, number>;
     b: Map<string, number>;
-  }>({ a: new Map(), b: new Map() });
+    moveA: Map<string, number>;
+    moveB: Map<string, number>;
+  }>({ a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() });
 
   const tickCountRef = useRef(0);
   // Separate React state to force re-renders even if Zustand subscription fails
@@ -202,11 +205,22 @@ export function useGameEngine() {
         if (hBoard.length > 0 && oBoard.length > 0) {
           // Reset cooldowns at battle start
           if (state.phase !== 'BATTLE') {
-            cooldownsRef.current = { a: new Map(), b: new Map() };
+            cooldownsRef.current = { a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() };
           }
 
+          // ── Phase 1: Movement (independent cooldown; units in range stay put) ──
+          const moveA = moveUnitsTowardEnemy(
+            hBoard, oBoard, cooldownsRef.current.moveA, next.battleTick,
+          );
+          const moveB = moveUnitsTowardEnemy(
+            oBoard, hBoard, cooldownsRef.current.moveB, next.battleTick,
+          );
+          cooldownsRef.current.moveA = moveA.cooldowns;
+          cooldownsRef.current.moveB = moveB.cooldowns;
+
+          // ── Phase 2: Combat (units attack if in range and attack cooldown elapsed) ──
           const result = resolveCombatTick(
-            hBoard, oBoard, next.battleTick,
+            moveA.moved, moveB.moved, next.battleTick,
             cooldownsRef.current.a, cooldownsRef.current.b,
           );
           // Persist cooldowns for next tick

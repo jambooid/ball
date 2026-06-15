@@ -67,6 +67,80 @@ export function resolveAssassinJumps(
   });
 }
 
+// ─── Movement ─────────────────────────────────────────────
+
+/** Ticks between each move step. Attack cooldowns are independent. */
+const MOVE_COOLDOWN = 10;
+
+/**
+ * Move each unit one step toward its nearest enemy, if:
+ * 1. The nearest enemy is farther than the unit's attackRange, AND
+ * 2. The unit's move cooldown has elapsed.
+ *
+ * Move cooldowns are tick-based — a unit that moves at tick T can move again
+ * at tick T + MOVE_COOLDOWN (default 10).
+ *
+ * Units already in attack range stay put and continue attacking normally.
+ */
+export function moveUnitsTowardEnemy(
+  units: Unit[],
+  enemies: Unit[],
+  moveCooldowns: Map<string, number>,
+  tick: number,
+): { moved: Unit[]; cooldowns: Map<string, number> } {
+  const newCd = new Map(moveCooldowns);
+
+  const moved = units.map(unit => {
+    if (!unit.position || unit.currentHp <= 0) return unit;
+
+    // Respect move cooldown
+    const nextMoveAt = moveCooldowns.get(unit.id) ?? 0;
+    if (tick < nextMoveAt) return unit;
+
+    // Find nearest alive enemy
+    let nearest: Unit | null = null;
+    let nearestDist = Infinity;
+    for (const enemy of enemies) {
+      if (!enemy.position || enemy.currentHp <= 0) continue;
+      const d = hexDistance(unit.position, enemy.position);
+      if (d < nearestDist) { nearestDist = d; nearest = enemy; }
+    }
+
+    if (!nearest || !nearest.position) return unit;
+
+    // Already in attack range? Stay put and attack
+    if (nearestDist <= unit.attackRange) return unit;
+
+    // Build occupied-hex set (alive allies)
+    const occupied = new Set(
+      units
+        .filter(u => u.id !== unit.id && u.currentHp > 0 && u.position)
+        .map(u => `${u.position!.q},${u.position!.r}`),
+    );
+
+    // Pick the unoccupied neighbor closest to the target
+    let bestHex = unit.position;
+    let bestDist = nearestDist;
+    for (const n of hexNeighbors(unit.position)) {
+      if (!isHexOnBoard(n)) continue;
+      if (occupied.has(`${n.q},${n.r}`)) continue;
+      // Also avoid stepping onto an enemy position
+      if (enemies.some(e => e.currentHp > 0 && e.position &&
+          e.position.q === n.q && e.position.r === n.r)) continue;
+      const d = hexDistance(n, nearest.position);
+      if (d < bestDist) { bestDist = d; bestHex = n; }
+    }
+
+    // Mark move cooldown (even if we didn't move — stuck = blocked by allies)
+    newCd.set(unit.id, tick + MOVE_COOLDOWN);
+
+    if (bestHex.q === unit.position.q && bestHex.r === unit.position.r) return unit;
+    return { ...unit, position: { ...bestHex } };
+  });
+
+  return { moved, cooldowns: newCd };
+}
+
 // ─── Combat Tick Resolution ────────────────────────────────
 
 /**

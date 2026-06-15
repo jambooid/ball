@@ -41,6 +41,7 @@ export {
 export { calculateSynergies } from './systems/synergy';
 export {
   resolveCombatTick, resolveAssassinJumps, calculateDamage,
+  moveUnitsTowardEnemy,
 } from './systems/combat';
 export {
   generateShop, buyUnit, rerollShop, sellUnit, combineUnits,

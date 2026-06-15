@@ -245,14 +245,14 @@ describe('Full Game Loop Simulation', () => {
       const def = getUnitDefinition('human_warrior')!;
       // Same column, rows 2 and 4 — distance 2, within range 3
       const teamA: Unit[] = [
-        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 4 }, currentHp: 120, maxHp: 120 },
+        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 3 }, currentHp: 120, maxHp: 120 },
       ];
       const teamB: Unit[] = [
         { ...createUnit(def, 'p2', 1), position: { q: 3, r: 2 }, currentHp: 120, maxHp: 120 },
       ];
 
-      // Verify distance is within range
-      expect(hexDistance({ q: 3, r: 4 }, { q: 3, r: 2 })).toBeLessThanOrEqual(3);
+      // Verify distance is within melee range (r=3 to r=2 at same q = 1 hex)
+      expect(hexDistance({ q: 3, r: 3 }, { q: 3, r: 2 })).toBeLessThanOrEqual(1);
 
       // Tick 0: units attack (cd starts at 0)
       const r0 = resolveCombatTick(teamA, teamB, 0);
@@ -271,7 +271,7 @@ describe('Full Game Loop Simulation', () => {
       const cd = Math.round(60 / def.attackSpeed);
 
       const teamA: Unit[] = [
-        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 4 }, currentHp: 500, maxHp: 500 },
+        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 3 }, currentHp: 500, maxHp: 500 },
       ];
       const teamB: Unit[] = [
         { ...createUnit(def, 'p2', 1), position: { q: 3, r: 2 }, currentHp: 500, maxHp: 500 },
@@ -291,7 +291,7 @@ describe('Full Game Loop Simulation', () => {
     it('battle resolves to completion (one side wiped out)', () => {
       const def = getUnitDefinition('human_warrior')!;
       let teamA: Unit[] = [
-        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 4 }, currentHp: 120, maxHp: 120 },
+        { ...createUnit(def, 'p1', 1), position: { q: 3, r: 3 }, currentHp: 120, maxHp: 120 },
       ];
       let teamB: Unit[] = [
         { ...createUnit(def, 'p2', 1), position: { q: 3, r: 2 }, currentHp: 120, maxHp: 120 },
@@ -330,7 +330,7 @@ describe('Full Game Loop Simulation', () => {
 
       let teamA: Unit[] = defs.map((def, i) => ({
         ...createUnit(def, 'p1', 1),
-        position: { q: 1 + i, r: 4 }, // human front row
+        position: { q: 1 + i, r: 3 }, // human front row (adjacent to AI r=2)
         currentHp: def.baseHp,
         maxHp: def.baseHp,
       }));
@@ -384,7 +384,7 @@ describe('Full Game Loop Simulation', () => {
     it('BATTLE → RESULT when one team is eliminated', () => {
       let state = startNewGame();
 
-      // Place one unit for human at front row (row 4)
+      // Place one unit for human at front row (row 3, adjacent to AI row 2)
       const def = getUnitDefinition('human_warrior')!;
       const unit = createUnit(def, state.humanPlayerId, 1);
       state = {
@@ -393,8 +393,8 @@ describe('Full Game Loop Simulation', () => {
           if (!p.isHuman) return p;
           return {
             ...p,
-            board: [{ ...unit, position: { q: 3, r: 4 } }],
-            synergies: calculateSynergies([{ ...unit, position: { q: 3, r: 4 } }]),
+            board: [{ ...unit, position: { q: 3, r: 3 } }],
+            synergies: calculateSynergies([{ ...unit, position: { q: 3, r: 3 } }]),
           };
         }),
       };
@@ -532,7 +532,7 @@ describe('Full Game Loop Simulation', () => {
         let placed = 0;
         for (const unit of human.bench) {
           if (placed >= human.level) break;
-          state = placeUnitOnBoard(state, unit.id, { q: 2 + placed, r: 4 });
+          state = placeUnitOnBoard(state, unit.id, { q: 2 + placed, r: 3 });
           placed++;
         }
         human = state.players.find(p => p.isHuman)!;
@@ -545,7 +545,7 @@ describe('Full Game Loop Simulation', () => {
               ...state,
               players: state.players.map(p => {
                 if (!p.isHuman) return p;
-                const board = toPlace.map((u, i) => ({ ...u, position: { q: 1 + (i % 5), r: 4 } }));
+                const board = toPlace.map((u, i) => ({ ...u, position: { q: 1 + (i % 5), r: 3 } }));
                 return {
                   ...p,
                   board,
