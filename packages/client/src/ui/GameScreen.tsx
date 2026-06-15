@@ -28,7 +28,7 @@ export default function GameScreen({ gameState: initial }: Props) {
   const aliveCount = gameState?.players.filter(p => p.status === 'alive').length ?? 0;
 
   return (
-    <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', gridTemplateColumns: '1fr 280px', height: '100vh' }}>
+    <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', gridTemplateColumns: '1fr 280px', minHeight: '100vh' }}>
       <div style={{ gridColumn: '1 / -1' }}><TopBar /></div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
         <PixiBoard onPlaceUnit={placeUnit} />
