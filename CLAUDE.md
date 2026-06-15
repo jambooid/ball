@@ -17,6 +17,19 @@ npm test             # Run all tests
 npm run build        # Build all packages
 ```
 
+## Git Workflow
+
+**每次修改都要用 git 记录。** 每完成一个独立的改动（修一个 bug、加一个功能、重构一个模块），立即提交：
+
+```bash
+git add -A
+git commit -m "类型: 简要描述改动内容"
+```
+
+- 提交信息使用中文，格式：`类型: 描述`（如 `fix: 修复战斗日志显示?的问题`、`feat: 添加棋盘点击选中单位功能`）
+- 每个 commit 只包含一个逻辑改动，不要攒多个改动一起提交
+- 改动前先 `git status` 确认当前状态，改动后及时提交
+
 ## Automated Verification (Playwright)
 
 **Always verify game changes by driving the browser, not by running tests or reading code alone.** Use Playwright to click through the full game loop and capture DOM state.
