@@ -1,7 +1,7 @@
 import type { HexCoord } from './types';
 
 export const BOARD_COLS = 7;
-export const BOARD_ROWS = 7;
+export const BOARD_ROWS = 8;
 
 /** Returns the 6 neighboring hex coordinates for a given hex */
 export function hexNeighbors(hex: HexCoord): HexCoord[] {
@@ -75,7 +75,7 @@ export function hexesInRange(center: HexCoord, range: number): HexCoord[] {
 export function getPlayerSideHexes(playerIndex: 0 | 1): HexCoord[] {
   const tiles: HexCoord[] = [];
   const rowStart = playerIndex === 0 ? 0 : 4;
-  const rowEnd = playerIndex === 0 ? 2 : 6;
+  const rowEnd = playerIndex === 0 ? 3 : 7;
   for (let q = 0; q < BOARD_COLS; q++) {
     for (let r = rowStart; r <= rowEnd; r++) {
       tiles.push({ q, r });

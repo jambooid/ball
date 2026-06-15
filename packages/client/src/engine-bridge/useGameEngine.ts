@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
-  moveUnitsTowardEnemy,
+  moveUnitsTowardEnemy, getLevelXpRequirement,
 } from '@ball/engine';
 import type { GameState, HexCoord } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
@@ -184,7 +184,7 @@ export function useGameEngine() {
           const toPlace = human.bench.slice(0, Math.min(human.level, human.bench.length));
           humanBoard = toPlace.map((u, i) => ({
             ...u,
-            position: { q: 1 + (i % 5), r: 3 },
+            position: { q: 1 + (i % 5), r: 4 },
           }));
           next = {
             ...next,
@@ -239,7 +239,7 @@ export function useGameEngine() {
           // Check win condition
           const aAlive = result.teamA.filter(u => u.currentHp > 0).length;
           const bAlive = result.teamB.filter(u => u.currentHp > 0).length;
-          if (aAlive === 0 || bAlive === 0 || next.battleTick > 600) {
+          if (aAlive === 0 || bAlive === 0 || next.battleTick > 1800) {
             const humanWon = aAlive > 0;
             next = transition(next, 'RESULT');
             next = {
@@ -277,14 +277,27 @@ export function useGameEngine() {
       }
     }
 
-    // Recalc synergies after any state change entering RESULT
+    // Every alive player gains +1 XP per round (entering RESULT)
     if (next.phase === 'RESULT' && state.phase !== 'RESULT') {
       next = {
         ...next,
-        players: next.players.map(p => ({
-          ...p,
-          synergies: calculateSynergies(p.board),
-        })),
+        players: next.players.map(p => {
+          if (p.status !== 'alive') return { ...p, synergies: calculateSynergies(p.board) };
+          let { level, xpToLevel } = p;
+          let xp = p.xp + 1;
+          while (xp >= xpToLevel && level < 10) {
+            xp -= xpToLevel;
+            level += 1;
+            xpToLevel = getLevelXpRequirement(level);
+          }
+          return {
+            ...p,
+            xp,
+            level,
+            xpToLevel,
+            synergies: calculateSynergies(p.board),
+          };
+        }),
       };
     }
 

@@ -113,8 +113,8 @@ export function scoreShopUnit(unit: Unit, player: Player): number {
 // For AI (top side): all units placed at rows 1-2 (close to midline row 3)
 // Human units are at rows 4-5 (close to midline from bottom)
 // This ensures distance ≤ 3 for combat
-const FRONT_ROWS = [2, 2];
-const BACK_ROWS = [2, 1];
+const FRONT_ROWS = [3, 3];
+const BACK_ROWS = [3, 2];
 
 const FRONT_CLASSES = new Set(['Warrior', 'Tank']);
 

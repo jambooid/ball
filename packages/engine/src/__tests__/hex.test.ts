@@ -54,7 +54,7 @@ describe('isHexOnBoard', () => {
   it('returns false for out of bounds', () => {
     expect(isHexOnBoard({ q: -1, r: 0 })).toBe(false);
     expect(isHexOnBoard({ q: 7, r: 0 })).toBe(false);
-    expect(isHexOnBoard({ q: 0, r: 7 })).toBe(false);
+    expect(isHexOnBoard({ q: 0, r: 8 })).toBe(false);
     expect(isHexOnBoard({ q: 0, r: -1 })).toBe(false);
   });
 });

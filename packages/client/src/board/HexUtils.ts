@@ -5,7 +5,7 @@ export const HEX_SIZE = 40;
 
 /** Board pixel offset to center the hex field on the 560×560 canvas */
 export const BOARD_OFFSET_X = 55;
-export const BOARD_OFFSET_Y = 100;
+export const BOARD_OFFSET_Y = 70;
 
 /**
  * Convert hex coordinates (odd-q offset) to raw pixel position.
