@@ -384,17 +384,29 @@ describe('Full Game Loop Simulation', () => {
     it('BATTLE → RESULT when one team is eliminated', () => {
       let state = startNewGame();
 
-      // Place one unit for human at front row (row 3, adjacent to AI row 2)
+      // Place one unit for human at front row (row 4), same q as AI unit
       const def = getUnitDefinition('human_warrior')!;
       const unit = createUnit(def, state.humanPlayerId, 1);
+
+      // Also give the opponent an explicit unit at adjacent hex for guaranteed combat
+      const aiDef = getUnitDefinition('undead_warrior')!;
+      const aiUnit = createUnit(aiDef, '', 1);
+
       state = {
         ...state,
         players: state.players.map(p => {
-          if (!p.isHuman) return p;
+          if (p.isHuman) {
+            return {
+              ...p,
+              board: [{ ...unit, position: { q: 3, r: 4 } }],
+              synergies: calculateSynergies([{ ...unit, position: { q: 3, r: 4 } }]),
+            };
+          }
+          // Give first AI an explicit unit adjacent to the human unit
           return {
             ...p,
-            board: [{ ...unit, position: { q: 3, r: 4 } }],
-            synergies: calculateSynergies([{ ...unit, position: { q: 3, r: 4 } }]),
+            board: [{ ...aiUnit, position: { q: 3, r: 3 } }],
+            synergies: calculateSynergies([{ ...aiUnit, position: { q: 3, r: 3 } }]),
           };
         }),
       };

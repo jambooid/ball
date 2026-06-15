@@ -1,5 +1,5 @@
 import { useGameStore } from '../stores/gameStore';
-import { getUnitDefinition, buyUnit, rerollShop, transition } from '@ball/engine';
+import { getUnitDefinition, buyUnit, rerollShop, transition, getLevelXpRequirement } from '@ball/engine';
 import type { ShopSlot } from '@ball/engine';
 
 export default function ShopPanel() {
@@ -33,10 +33,19 @@ export default function ShopPanel() {
 
   const handleBuyXp = () => {
     if (human.gold < 4) return;
+    let { level, xp, xpToLevel } = human;
+    xp += 4;
+    while (xp >= xpToLevel && level < 10) {
+      xp -= xpToLevel;
+      level += 1;
+      xpToLevel = getLevelXpRequirement(level);
+    }
     setGameState({
       ...gameState,
       players: gameState.players.map(p =>
-        p.id === human.id ? { ...p, gold: p.gold - 4, xp: p.xp + 4 } : p
+        p.id === human.id
+          ? { ...p, gold: p.gold - 4, xp, level, xpToLevel }
+          : p
       ),
     });
   };
