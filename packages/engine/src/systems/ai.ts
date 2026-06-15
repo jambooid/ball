@@ -233,19 +233,21 @@ export function aiTakeTurn(player: Player): Player {
   // 2. Level up decision (30% base chance weighted by levelWeight)
   const levelUpChance = 0.3 * (1 + weights.levelWeight);
   if (Math.random() < levelUpChance && currentPlayer.xp < currentPlayer.xpToLevel) {
-    const buyXpCost = 4; // standard cost to buy XP
+    const buyXpCost = 4;
     if (currentPlayer.gold >= buyXpCost) {
+      let { level, xp, xpToLevel } = currentPlayer;
+      xp += 4;
+      while (xp >= xpToLevel && level < 10) {
+        xp -= xpToLevel;
+        level += 1;
+        xpToLevel = getLevelXpRequirement(level);
+      }
       currentPlayer = {
         ...currentPlayer,
         gold: currentPlayer.gold - buyXpCost,
-        xp: currentPlayer.xp + 4,
-        // If we exceed xpToLevel, handle the level-up
-        level: currentPlayer.xp + 4 >= currentPlayer.xpToLevel
-          ? currentPlayer.level + 1
-          : currentPlayer.level,
-        xpToLevel: currentPlayer.xp + 4 >= currentPlayer.xpToLevel
-          ? getLevelXpRequirement(Math.min(currentPlayer.level + 1, 9))
-          : currentPlayer.xpToLevel,
+        xp,
+        level,
+        xpToLevel,
       };
     }
   }

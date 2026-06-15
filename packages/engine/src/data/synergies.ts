@@ -22,8 +22,8 @@ export const RACE_SYNERGIES: Synergy[] = [
     type: 'race',
     name: 'Undead',
     thresholds: [
-      { count: 2, description: 'Enemies -10 armor', effect: { armorBonus: -10 } },
-      { count: 4, description: 'Enemies -20 armor', effect: { armorBonus: -20 } },
+      { count: 2, description: '+10 attack', effect: { attackBonus: 10 } },
+      { count: 4, description: '+25 attack', effect: { attackBonus: 25 } },
     ],
   },
   {
@@ -66,8 +66,8 @@ export const CLASS_SYNERGIES: Synergy[] = [
     type: 'class',
     name: 'Healer',
     thresholds: [
-      { count: 2, description: 'Heal 10% HP per tick', effect: { hpBonus: 10 } },
-      { count: 4, description: 'Heal 25% HP per tick', effect: { hpBonus: 25 } },
+      { count: 2, description: '+10% max HP', effect: { maxHpBonus: 10 } },
+      { count: 4, description: '+25% max HP', effect: { maxHpBonus: 25 } },
     ],
   },
   {

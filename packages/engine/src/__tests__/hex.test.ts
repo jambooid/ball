@@ -8,24 +8,26 @@ describe('hexNeighbors', () => {
     expect(n.length).toBe(6);
   });
 
-  it('even column uses correct offsets', () => {
+  it('odd row uses correct offsets (r=3, odd)', () => {
+    // odd-r offsets for odd rows: [+1,0], [+1,-1], [0,-1], [-1,0], [0,+1], [+1,+1]
     const n = hexNeighbors({ q: 2, r: 3 });
-    expect(n).toContainEqual({ q: 3, r: 3 });
-    expect(n).toContainEqual({ q: 3, r: 2 });
-    expect(n).toContainEqual({ q: 2, r: 2 });
-    expect(n).toContainEqual({ q: 1, r: 2 });
-    expect(n).toContainEqual({ q: 1, r: 3 });
-    expect(n).toContainEqual({ q: 2, r: 4 });
+    expect(n).toContainEqual({ q: 3, r: 3 }); // E
+    expect(n).toContainEqual({ q: 3, r: 2 }); // NE
+    expect(n).toContainEqual({ q: 2, r: 2 }); // NW
+    expect(n).toContainEqual({ q: 1, r: 3 }); // W
+    expect(n).toContainEqual({ q: 2, r: 4 }); // SW
+    expect(n).toContainEqual({ q: 3, r: 4 }); // SE
   });
 
-  it('odd column uses correct offsets', () => {
-    const n = hexNeighbors({ q: 3, r: 3 });
-    expect(n).toContainEqual({ q: 4, r: 4 });
-    expect(n).toContainEqual({ q: 4, r: 3 });
-    expect(n).toContainEqual({ q: 3, r: 2 });
-    expect(n).toContainEqual({ q: 2, r: 3 });
-    expect(n).toContainEqual({ q: 2, r: 4 });
-    expect(n).toContainEqual({ q: 3, r: 4 });
+  it('even row uses correct offsets (r=2, even)', () => {
+    // odd-r offsets for even rows: [+1,0], [0,-1], [-1,-1], [-1,0], [-1,+1], [0,+1]
+    const n = hexNeighbors({ q: 3, r: 2 });
+    expect(n).toContainEqual({ q: 4, r: 2 }); // E
+    expect(n).toContainEqual({ q: 3, r: 1 }); // NE
+    expect(n).toContainEqual({ q: 2, r: 1 }); // NW
+    expect(n).toContainEqual({ q: 2, r: 2 }); // W
+    expect(n).toContainEqual({ q: 2, r: 3 }); // SW
+    expect(n).toContainEqual({ q: 3, r: 3 }); // SE
   });
 });
 

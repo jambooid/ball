@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
-  moveUnitsTowardEnemy, getLevelXpRequirement,
+  moveUnitsTowardEnemy, getLevelXpRequirement, applySynergyBonuses,
 } from '@ball/engine';
 import type { GameState, HexCoord } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
@@ -214,17 +214,36 @@ export function useGameEngine() {
           // Save pre-battle boards on first tick so we can restore after combat
           if (state.phase !== 'BATTLE') {
             cooldownsRef.current = { a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() };
+
+            // Apply synergy bonuses to units for this battle only
+            const humanSynergyEffects = human.synergies.map(s => s.threshold.effect);
+            const oppSynergyEffects = opponent.synergies.map(s => s.threshold.effect);
+
             preBattleRef.current = {
-              humanBoard: hBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
+              humanBoard: hBoard.map(u =>
+                applySynergyBonuses(
+                  { ...u, position: u.position ? { ...u.position } : null },
+                  humanSynergyEffects,
+                )),
               humanBench: human.bench.map(u => ({ ...u, position: null })),
               opponentId: opponent.id,
-              opponentBoard: oBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
+              opponentBoard: oBoard.map(u =>
+                applySynergyBonuses(
+                  { ...u, position: u.position ? { ...u.position } : null },
+                  oppSynergyEffects,
+                )),
             };
           }
 
-          // ── Run combat on local copies (don't mutate player boards) ──
-          let teamA = hBoard;
-          let teamB = oBoard;
+          // ── Run combat on synergy-buffed copies ──
+          // First tick: use pre-battle boards (with synergy bonuses applied).
+          // Later ticks: use the ongoing combat state stored in the player boards.
+          let teamA = state.phase !== 'BATTLE'
+            ? (preBattleRef.current?.humanBoard ?? hBoard)
+            : hBoard;
+          let teamB = state.phase !== 'BATTLE'
+            ? (preBattleRef.current?.opponentBoard ?? oBoard)
+            : oBoard;
 
           // Phase 1: Movement
           const moveA = moveUnitsTowardEnemy(

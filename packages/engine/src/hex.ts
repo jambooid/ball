@@ -3,19 +3,19 @@ import type { HexCoord } from './types';
 export const BOARD_COLS = 7;
 export const BOARD_ROWS = 8;
 
-/** Returns the 6 neighboring hex coordinates for a given hex */
+/** Returns the 6 neighboring hex coordinates for a given hex (odd-r offset, pointy-top) */
 export function hexNeighbors(hex: HexCoord): HexCoord[] {
-  const isEven = hex.q % 2 === 0;
-  const offsets: [number, number][] = isEven
-    ? [[+1, 0], [+1, -1], [0, -1], [-1, -1], [-1, 0], [0, +1]]
-    : [[+1, +1], [+1, 0], [0, -1], [-1, 0], [-1, +1], [0, +1]];
+  const isEvenRow = hex.r % 2 === 0;
+  const offsets: [number, number][] = isEvenRow
+    ? [[+1, 0], [0, -1], [-1, -1], [-1, 0], [-1, +1], [0, +1]]
+    : [[+1, 0], [+1, -1], [0, -1], [-1, 0], [0, +1], [+1, +1]];
   return offsets.map(([dq, dr]) => ({ q: hex.q + dq, r: hex.r + dr }));
 }
 
-/** Convert offset (odd-q) to cube coordinates */
+/** Convert offset (odd-r) to cube coordinates */
 function offsetToCube(hex: HexCoord): [number, number, number] {
-  const x = hex.q;
-  const z = hex.r - (hex.q - (hex.q & 1)) / 2;
+  const x = hex.q - (hex.r - (hex.r & 1)) / 2;
+  const z = hex.r;
   const y = -x - z;
   return [x, y, z];
 }

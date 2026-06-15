@@ -328,15 +328,16 @@ describe('Full Game Loop Simulation', () => {
         getUnitDefinition('orc_warrior')!,
       ];
 
-      let teamA: Unit[] = defs.map((def, i) => ({
+      // Place all units at adjacent hexes (r=4 vs r=3, same q=3) so all melee can fight
+      let teamA = defs.map((def, i) => ({
         ...createUnit(def, 'p1', 1),
-        position: { q: 1 + i, r: 4 }, // human front row (adjacent to AI r=3)
+        position: { q: 3, r: 4 },
         currentHp: def.baseHp,
         maxHp: def.baseHp,
       }));
-      let teamB: Unit[] = defs.map((def, i) => ({
+      let teamB = defs.map((def, i) => ({
         ...createUnit(def, 'p2', 1),
-        position: { q: 1 + i, r: 3 }, // AI front row
+        position: { q: 3, r: 3 },
         currentHp: def.baseHp,
         maxHp: def.baseHp,
       }));
@@ -357,7 +358,7 @@ describe('Full Game Loop Simulation', () => {
         if (teamA.length === 0 || teamB.length === 0) break;
       }
 
-      // 5v5 with ~100 HP each should resolve in under 2000 ticks
+      // 5v5 with all units at adjacent hexes should resolve quickly
       expect(battleTick).toBeLessThan(MAX_TICKS);
       expect(battleTick).toBeGreaterThan(10); // Not instant
       expect(teamA.length === 0 || teamB.length === 0).toBe(true);

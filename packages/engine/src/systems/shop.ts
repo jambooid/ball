@@ -203,16 +203,18 @@ export function combineUnits(units: Unit[]): CombineResult {
       // Take 3 copies, keep the rest
       const [a, b, c, ...remainder] = group;
 
-      // Combine the best stats — use max HP to carry over positions best
-      const combinedStats = combineStats(a, b, c);
-
-      // Create the upgraded unit
+      // Create the upgraded unit with correct stat multiplier (2★=2x, 3★=4x)
+      const newStar = (a.starLevel + 1) as 1 | 2 | 3;
+      const multiplier = 2 ** (newStar - 1);
+      const baseDef = getUnitDefinition(a.definitionId);
+      const baseHp = baseDef?.baseHp ?? a.maxHp;
+      const baseAtk = baseDef?.baseAttack ?? a.attackDamage;
       const upgradedUnit: Unit = {
         ...a,
-        currentHp: combinedStats.currentHp,
-        maxHp: combinedStats.maxHp,
-        attackDamage: combinedStats.attackDamage,
-        starLevel: (a.starLevel + 1) as 1 | 2 | 3,
+        currentHp: baseHp * multiplier,
+        maxHp: baseHp * multiplier,
+        attackDamage: baseAtk * multiplier,
+        starLevel: newStar,
       };
 
       result.push(upgradedUnit);
@@ -226,17 +228,3 @@ export function combineUnits(units: Unit[]): CombineResult {
   return { units: result, upgraded };
 }
 
-/**
- * Combine stats from three units, taking the best values.
- */
-function combineStats(a: Unit, b: Unit, c: Unit): {
-  currentHp: number;
-  maxHp: number;
-  attackDamage: number;
-} {
-  return {
-    currentHp: Math.max(a.currentHp, b.currentHp, c.currentHp),
-    maxHp: Math.max(a.maxHp, b.maxHp, c.maxHp),
-    attackDamage: Math.max(a.attackDamage, b.attackDamage, c.attackDamage),
-  };
-}
