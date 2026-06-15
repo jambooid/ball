@@ -139,7 +139,6 @@ export function useGameEngine() {
   const loop = useCallback((timestamp: number) => {
     try {
     tickCountRef.current++;
-    if (typeof window !== 'undefined') (window as any).__dbgTick = tickCountRef.current;
 
     // Sync from Zustand store — components like ShopPanel write directly to it
     const storeState = useGameStore.getState().gameState;

@@ -21,6 +21,9 @@ export default function PixiBoard({ onPlaceUnit }: Props) {
     if (!canvasRef.current) return;
     const canvas = canvasRef.current;
 
+    // Reset mounted flag for StrictMode double-mount safety
+    mountedRef.current = true;
+
     // Defer PixiJS init to avoid blocking the game loop startup.
     // WebGL context creation can synchronize with the browser compositor,
     // potentially delaying requestAnimationFrame callbacks in some browsers.
@@ -71,10 +74,8 @@ export default function PixiBoard({ onPlaceUnit }: Props) {
     // Canvas click in canvas pixel space (accounting for CSS scaling)
     const canvasX = (e.clientX - rect.left) * scaleX;
     const canvasY = (e.clientY - rect.top) * scaleY;
-    // Board rendering offsets (matching BoardRenderer.renderUnits)
-    const hexPixelX = canvasX - 280;
-    const hexPixelY = canvasY - 40;
-    const hex = pixelToHex(hexPixelX, hexPixelY);
+    // pixelToHex now handles board offsets internally
+    const hex = pixelToHex(canvasX, canvasY);
 
     if (!gameState) return;
     const human = gameState.players.find(p => p.isHuman);

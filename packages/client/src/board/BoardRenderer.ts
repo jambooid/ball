@@ -1,13 +1,14 @@
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { createBoardTiles, getUnitDefinition } from '@ball/engine';
-import type { GameState, Unit, HexCoord } from '@ball/engine';
-import { hexToPixel, getHexCorners, HEX_SIZE } from './HexUtils';
+import type { GameState, Unit } from '@ball/engine';
+import { hexToBoardPixel, getHexCorners, HEX_SIZE } from './HexUtils';
 
 export class BoardRenderer {
   private app: Application;
   private boardLayer: Container;
   private unitLayer: Container;
   private overlayLayer: Container;
+  private use2DFallback = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.app = new Application();
@@ -17,41 +18,89 @@ export class BoardRenderer {
   }
 
   async init() {
-    await this.app.init({
-      preference: 'webgl',
-      canvas: this.canvas,
-      width: 560,
-      height: 560,
-      backgroundColor: 0x1a1a2e,
-      antialias: true,
-      resolution: window.devicePixelRatio || 1,
-      autoDensity: true,
-    });
+    const dpr = window.devicePixelRatio || 1;
+
+    // Watch for WebGL context loss/restore
+    const onContextLost = (e: Event) => {
+      console.warn('[BoardRenderer] WebGL context lost');
+      e.preventDefault();
+    };
+    const onContextRestored = () => {
+      console.log('[BoardRenderer] WebGL context restored');
+    };
+    this.canvas.addEventListener('webglcontextlost', onContextLost);
+    this.canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    try {
+      await this.app.init({
+        preference: ['webgl'],
+        canvas: this.canvas,
+        width: 560,
+        height: 560,
+        backgroundColor: 0x1a1a2e,
+        backgroundAlpha: 1,
+        antialias: true,
+        resolution: dpr,
+        autoDensity: true,
+        webgl: {
+          preferWebGLVersion: 2,
+          preserveDrawingBuffer: true,
+          failIfMajorPerformanceCaveat: false,
+          powerPreference: 'high-performance',
+        },
+      });
+    } catch (err) {
+      console.warn('[BoardRenderer] WebGL init failed, using Canvas 2D fallback:', err);
+      this.canvas.removeEventListener('webglcontextlost', onContextLost);
+      this.canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      this.use2DFallback = true;
+      this.renderBoard2D();
+      return;
+    }
+
     this.app.stage.addChild(this.boardLayer);
     this.app.stage.addChild(this.unitLayer);
     this.app.stage.addChild(this.overlayLayer);
-
-    // DIAGNOSTIC: draw a bright red rect to verify rendering works
-    const test = new Graphics();
-    test.rect(10, 10, 100, 60);
-    test.fill({ color: 0xff0000, alpha: 1 });
-    this.app.stage.addChild(test);
-    const test2 = new Graphics();
-    test2.rect(120, 10, 100, 60);
-    test2.fill({ color: 0x00ff00, alpha: 1 });
-    this.app.stage.addChild(test2);
-    console.log('[BoardRenderer] init complete, test rects drawn, stage children:', this.app.stage.children.length);
-
     this.drawBoard();
+  }
+
+  /** Canvas 2D fallback when WebGL is unavailable (e.g., Safari) */
+  private renderBoard2D() {
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) {
+      console.error('[BoardRenderer] Cannot get 2D context');
+      return;
+    }
+
+    // Background
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, 560, 560);
+
+    // Board hexes
+    const tiles = createBoardTiles();
+    for (const tile of tiles) {
+      const { x: px, y: py } = hexToBoardPixel(tile);
+      const corners = getHexCorners({ x: px, y: py });
+
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < corners.length; i++) {
+        ctx.lineTo(corners[i].x, corners[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(22, 33, 62, 0.8)';
+      ctx.fill();
+      ctx.strokeStyle = '#0f3460';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
   }
 
   private drawBoard() {
     this.boardLayer.removeChildren();
     const tiles = createBoardTiles();
     for (const tile of tiles) {
-      const { x, y } = hexToPixel(tile);
-      const px = x + 280;
-      const py = y + 40;
+      const { x: px, y: py } = hexToBoardPixel(tile);
       const corners = getHexCorners({ x: px, y: py });
       const hex = new Graphics();
       hex.poly(corners.flatMap(c => [c.x, c.y]));
@@ -62,6 +111,27 @@ export class BoardRenderer {
   }
 
   render(gameState: GameState, selectedUnitId: string | null) {
+    if (this.use2DFallback) {
+      const ctx = this.canvas.getContext('2d');
+      if (!ctx) return;
+      this.renderBoard2D();
+      this.renderUnits2D(gameState, ctx);
+      if (selectedUnitId) {
+        const allUnits = gameState.players.flatMap(p => [...p.board, ...p.bench]);
+        const selected = allUnits.find(u => u.id === selectedUnitId);
+        if (selected?.position) {
+          const { x: px, y: py } = hexToBoardPixel(selected.position);
+          ctx.beginPath();
+          ctx.arc(px, py, HEX_SIZE * 0.8, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffd700';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+      return;
+    }
+
+    // WebGL rendering
     this.unitLayer.removeChildren();
     this.overlayLayer.removeChildren();
 
@@ -71,14 +141,13 @@ export class BoardRenderer {
     const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
     if (opponent) this.renderUnits(opponent.board, 0xe74c3c);
 
-    // Highlight selected unit
     if (selectedUnitId) {
       const allUnits = gameState.players.flatMap(p => [...p.board, ...p.bench]);
       const selected = allUnits.find(u => u.id === selectedUnitId);
       if (selected?.position) {
-        const { x, y } = hexToPixel(selected.position);
+        const { x: px, y: py } = hexToBoardPixel(selected.position);
         const highlight = new Graphics();
-        highlight.circle(x + 280, y + 40, HEX_SIZE * 0.8);
+        highlight.circle(px, py, HEX_SIZE * 0.8);
         highlight.stroke({ color: 0xffd700, width: 2 });
         this.overlayLayer.addChild(highlight);
       }
@@ -88,9 +157,7 @@ export class BoardRenderer {
   private renderUnits(units: Unit[], color: number) {
     for (const unit of units) {
       if (!unit.position || unit.currentHp <= 0) continue;
-      const { x, y } = hexToPixel(unit.position);
-      const px = x + 280;
-      const py = y + 40;
+      const { x: px, y: py } = hexToBoardPixel(unit.position);
 
       const circle = new Graphics();
       circle.circle(px, py, HEX_SIZE * 0.7);
@@ -127,6 +194,53 @@ export class BoardRenderer {
       label.anchor.set(0.5);
       label.position.set(px, py);
       this.unitLayer.addChild(label);
+    }
+  }
+
+  private renderUnits2D(gameState: GameState, ctx: CanvasRenderingContext2D) {
+    const human = gameState.players.find(p => p.isHuman);
+    if (human) this.drawUnits2D(ctx, human.board, '#3498db');
+
+    const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
+    if (opponent) this.drawUnits2D(ctx, opponent.board, '#e74c3c');
+  }
+
+  private drawUnits2D(ctx: CanvasRenderingContext2D, units: Unit[], color: string) {
+    for (const unit of units) {
+      if (!unit.position || unit.currentHp <= 0) continue;
+      const { x: px, y: py } = hexToBoardPixel(unit.position);
+
+      ctx.beginPath();
+      ctx.arc(px, py, HEX_SIZE * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.9;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      const barX = px - 20;
+      const barY = py + HEX_SIZE * 0.7 + 2;
+      ctx.fillStyle = 'rgba(51, 51, 51, 0.8)';
+      ctx.fillRect(barX, barY, 40, 4);
+
+      const hpPct = unit.currentHp / unit.maxHp;
+      const hpColor = hpPct > 0.5 ? '#2ecc71' : hpPct > 0.25 ? '#f39c12' : '#e74c3c';
+      ctx.fillStyle = hpColor;
+      ctx.fillRect(barX, barY, 40 * hpPct, 4);
+
+      const stars = '★'.repeat(unit.starLevel);
+      ctx.fillStyle = '#ffd700';
+      ctx.font = '8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(stars, px, py - HEX_SIZE * 0.7 - 6);
+
+      const def = getUnitDefinition(unit.definitionId);
+      const classLetter = (def?.class ?? '?')[0];
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(classLetter, px, py + 4);
     }
   }
 
