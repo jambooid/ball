@@ -32,126 +32,40 @@ git commit -m "类型: 简要描述改动内容"
 
 ## Automated Verification (Playwright)
 
-**Always verify game changes by driving the browser, not by running tests or reading code alone.** Use Playwright to click through the full game loop and capture DOM state.
-
-### Setup (one-time)
+**每次改动后，必须先运行验证脚本，全部通过才能 commit。**
 
 ```bash
-npm install --save-dev playwright
-npx playwright install chromium
+node scripts/verify.mjs
 ```
 
-### Verification Script Template
+脚本分 3 阶段，约 30 秒完成：
 
-Write a `.mjs` script in the project root (not `/tmp` — so it can import `playwright` from `node_modules`):
+```
+═══ Auto Chess Verification ═══
 
-```js
-import { chromium } from 'playwright';
+── Phase 1: DOM Snapshot ──       # 16 项：大厅→TopBar→商店→棋盘→Bench→侧边栏
+── Phase 2: Console Errors ──     # 过滤 WebGL 噪音，检查关键错误
+── Phase 3: Gameplay Flow ──      # 11 项：买棋子→选单位→放棋盘→End Turn→战斗→结算→经济
 
-async function getBodyText(page) {
-  return page.evaluate(() => document.body?.innerText || '');
-}
-
-async function main() {
-  const browser = await chromium.launch({
-    headless: true,
-    args: ['--disable-gpu', '--no-sandbox'],
-  });
-  const page = await (await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  })).newPage();
-  page.setDefaultTimeout(10000);
-
-  // 1. Open game
-  await page.goto('http://localhost:3001/', { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
-
-  // 2. Verify lobby
-  const title = await page.textContent('h1');
-  console.log('Title:', title);
-  // Expected: "Auto Chess"
-
-  // 3. Start game
-  await page.locator('button', { hasText: 'Start' }).click();
-  await page.waitForTimeout(2000);
-  let body = await getBodyText(page);
-  // Should show: "Round 1 — PREPARATION", "❤️ 100 💰 3 Lv1", shop items, timer
-
-  // 4. Buy a unit — shop cards are divs with cursor:pointer and 💰 in text
-  await page.evaluate(() => {
-    const divs = document.querySelectorAll('div');
-    for (const d of divs) {
-      if (d.style.cursor === 'pointer' && d.textContent?.includes('💰')) {
-        const text = d.textContent.trim();
-        if (!text.includes('End Turn') && !text.includes('Reroll')
-            && !text.includes('Buy XP') && !text.startsWith('💰')) {
-          d.click();
-          return;
-        }
-      }
-    }
-  });
-  await page.waitForTimeout(1000);
-  // Verify gold decreased, unit appears on bench with HP display
-
-  // 5. Click End Turn → observe phase transitions
-  await page.locator('button', { hasText: 'End Turn' }).click({ force: true });
-  // Poll body text every 1-2 seconds to see BATTLE → RESULT → PREPARATION cycle
-  for (let i = 0; i < 10; i++) {
-    await page.waitForTimeout(1500);
-    body = await getBodyText(page);
-    const phaseMatch = body.match(/Round\s+\d+\s*[—\-]\s*(PREPARATION|BATTLE|RESULT)\s*(\d+)s/i);
-    const goldMatch = body.match(/❤️\s*\d+\s*💰\s*(\d+)/);
-    console.log(`[${(i+1)*1.5}s] ${phaseMatch?.[0] || '?'} | Gold: ${goldMatch?.[1] || '?'}`);
-  }
-
-  // 6. Check for errors
-  const errors = [];
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  console.log('Errors:', errors.length ? errors : 'NONE');
-
-  await browser.close();
-}
-
-main().catch(err => { console.error('FATAL:', err); process.exit(1); });
+TOTAL: 28/28 passed
+VERDICT: ALL CLEAR ✅
 ```
 
-Run with:
-```bash
-node verify-game.mjs
-```
+退出码 0 = 全部通过，退出码 1 = 有失败项。
 
-### Key Selectors & Patterns
+### 验证覆盖的检查项
 
-| What | How to Target |
+| 阶段 | 检查内容 |
 |---|---|
-| Start button | `page.locator('button', { hasText: 'Start' })` |
-| Shop card (to buy) | `page.evaluate` + find `div[style.cursor=pointer]` with `💰` in text, excluding "End Turn"/"Reroll"/"Buy XP" |
-| Bench unit | Div with cursor:pointer, HP pattern like `60/60`, text length < 30 |
-| Board canvas | `page.locator('canvas').first()` — 560×560 |
-| End Turn button | `page.locator('button', { hasText: 'End Turn' })` |
-| Phase/round | Body text regex: `/Round\s+\d+\s*[—\-]\s*(PREPARATION\|BATTLE\|RESULT)/i` |
-| Player gold | Regex: `/❤️\s*\d+\s*💰\s*(\d+)/` |
-| Player HP | Regex: `/❤️\s*(\d+)/` |
+| Phase 1 | 标题、Start 按钮、大厅描述、Round & phase、计时器、HP/💰、5 张玩家卡、Reroll/Buy XP/End Turn 按钮、商店卡牌、Canvas、Bench 槽位、Synergy 面板 |
+| Phase 2 | 控制台错误（排除 WebGL/canvas 相关的 headless 预期错误） |
+| Phase 3 | 购买棋子（金币减少）、棋子出现在 Bench（HP 显示）、选中单位显示信息面板、放置棋子到棋盘（To Bench 按钮确认）、BATTLE 阶段、RESULT 阶段、返回 PREPARATION（Round 2）、BattleLog 战斗事件、经济结算、页面无崩溃 |
 
-### Expected Behavior Checklist
+### 注意事项
 
-- [ ] Lobby: title "Auto Chess", Start button (labeled "Start")
-- [ ] PREPARATION: Round shown, 30s timer counting down, 5 players displayed
-- [ ] Shop: 5 random units with name/race/class/star/cost
-- [ ] Buy: gold decreases, unit appears on bench with HP
-- [ ] Bench: up to 8 slots, unit name truncated to 6 chars, HP bar
-- [ ] UnitInfo: selecting bench unit shows Race/Class/Cost/HP/Attack/Armor/Speed/Range
-- [ ] Synergy panel: active synergies or "No active synergies"
-- [ ] End Turn: transitions to BATTLE
-- [ ] BATTLE: "Battle!" text, combat events generated, BattleLog appears
-- [ ] BattleLog: attack/death events with tick numbers
-- [ ] RESULT: 3s timer, then back to PREPARATION (round+1)
-- [ ] Economy: base 5g + interest + streak + win bonus applied after battle
-- [ ] XP: +1 XP per round, level-up when XP ≥ xpToLevel
-- [ ] HP damage: loser takes damage = surviving units + 1
-- [ ] AI opponents: different gold values per persona
-- [ ] No console errors or page crashes
+- Dev server 必须先启动：`npm run dev`（端口 3000）
+- Headless Chromium 无 WebGL，棋盘用 Canvas 2D 回退渲染 — 这是预期行为
+- Phase 名在 DOM 中会粘连连字符/数字（`PREPARATION30s`、`BATTLEBattle!`），正则匹配不要用 `\b`
 
 ## Architecture Notes
 
