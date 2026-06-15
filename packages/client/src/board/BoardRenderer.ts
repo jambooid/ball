@@ -3,18 +3,25 @@ import { createBoardTiles, getUnitDefinition } from '@ball/engine';
 import type { GameState, Unit } from '@ball/engine';
 import { hexToBoardPixel, getHexCorners, HEX_SIZE } from './HexUtils';
 
+interface FloatingText {
+  x: number; y: number; text: string; color: string; life: number;
+}
+
 export class BoardRenderer {
   private app: Application;
   private boardLayer: Container;
   private unitLayer: Container;
   private overlayLayer: Container;
+  private damageLayer: Container;
   private use2DFallback = false;
+  private floatingTexts: FloatingText[] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
     this.app = new Application();
     this.boardLayer = new Container();
     this.unitLayer = new Container();
     this.overlayLayer = new Container();
+    this.damageLayer = new Container();
   }
 
   async init() {
@@ -61,6 +68,7 @@ export class BoardRenderer {
     this.app.stage.addChild(this.boardLayer);
     this.app.stage.addChild(this.unitLayer);
     this.app.stage.addChild(this.overlayLayer);
+    this.app.stage.addChild(this.damageLayer);
     this.drawBoard();
   }
 
@@ -128,6 +136,7 @@ export class BoardRenderer {
           ctx.stroke();
         }
       }
+      this.renderFloatingTexts2D(ctx);
       return;
     }
 
@@ -138,8 +147,11 @@ export class BoardRenderer {
     const human = gameState.players.find(p => p.isHuman);
     if (human) this.renderUnits(human.board, 0x3498db);
 
-    const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
-    if (opponent) this.renderUnits(opponent.board, 0xe74c3c);
+    // Only show opponent during battle/result phases (not during preparation)
+    if (gameState.phase === 'BATTLE' || gameState.phase === 'RESULT') {
+      const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
+      if (opponent) this.renderUnits(opponent.board, 0xe74c3c);
+    }
 
     if (selectedUnitId) {
       const allUnits = gameState.players.flatMap(p => [...p.board, ...p.bench]);
@@ -152,6 +164,7 @@ export class BoardRenderer {
         this.overlayLayer.addChild(highlight);
       }
     }
+    this.renderFloatingTextsWebGL();
   }
 
   private renderUnits(units: Unit[], color: number) {
@@ -201,8 +214,11 @@ export class BoardRenderer {
     const human = gameState.players.find(p => p.isHuman);
     if (human) this.drawUnits2D(ctx, human.board, '#3498db');
 
-    const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
-    if (opponent) this.drawUnits2D(ctx, opponent.board, '#e74c3c');
+    // Only show opponent during battle/result phases
+    if (gameState.phase === 'BATTLE' || gameState.phase === 'RESULT') {
+      const opponent = gameState.players.find(p => !p.isHuman && p.status === 'alive');
+      if (opponent) this.drawUnits2D(ctx, opponent.board, '#e74c3c');
+    }
   }
 
   private drawUnits2D(ctx: CanvasRenderingContext2D, units: Unit[], color: string) {
@@ -241,6 +257,49 @@ export class BoardRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 10px sans-serif';
       ctx.fillText(classLetter, px, py + 4);
+    }
+  }
+
+  /** Add a floating damage/heal number at a hex position */
+  addFloatingText(hexQ: number, hexR: number, text: string, color: string) {
+    const { x, y } = hexToBoardPixel({ q: hexQ, r: hexR });
+    this.floatingTexts.push({ x, y: y - HEX_SIZE * 0.5, text, color, life: 40 });
+  }
+
+  /** Update and render floating texts (2D path) */
+  private renderFloatingTexts2D(ctx: CanvasRenderingContext2D) {
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life--;
+      ft.y -= 0.5;
+      if (ft.life <= 0) { this.floatingTexts.splice(i, 1); continue; }
+      const alpha = Math.min(1, ft.life / 20);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Update and render floating texts (WebGL path) */
+  private renderFloatingTextsWebGL() {
+    this.damageLayer.removeChildren();
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life--;
+      ft.y -= 0.5;
+      if (ft.life <= 0) { this.floatingTexts.splice(i, 1); continue; }
+      const alpha = Math.min(1, ft.life / 20);
+      const label = new Text({
+        text: ft.text,
+        style: new TextStyle({ fontSize: 13, fill: ft.color, fontWeight: 'bold' }),
+      });
+      label.anchor.set(0.5);
+      label.position.set(ft.x, ft.y);
+      label.alpha = alpha;
+      this.damageLayer.addChild(label);
     }
   }
 

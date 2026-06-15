@@ -55,9 +55,36 @@ export default function PixiBoard({ onPlaceUnit }: Props) {
     };
   }, []);
 
+  // Track battle event count to detect new events for floating damage numbers
+  const lastEventCountRef = useRef(0);
+
   useEffect(() => {
     if (!rendererRef.current || !gameState) return;
     try {
+      // Create floating texts for new battle events
+      if (gameState.phase === 'BATTLE' || gameState.phase === 'RESULT') {
+        const newEvents = gameState.battleEvents.slice(lastEventCountRef.current);
+        for (const ev of newEvents) {
+          // Find the target unit to get its position
+          const allUnits = gameState.players.flatMap(p => p.board);
+          const target = allUnits.find(u => u.id === ev.targetId);
+          if (target?.position) {
+            if (ev.type === 'damage_dealt') {
+              rendererRef.current.addFloatingText(
+                target.position.q, target.position.r,
+                `-${ev.value}`, '#e74c3c',
+              );
+            } else if (ev.type === 'death') {
+              rendererRef.current.addFloatingText(
+                target.position.q, target.position.r,
+                '💀', '#ff4444',
+              );
+            }
+          }
+        }
+      }
+      lastEventCountRef.current = gameState.battleEvents.length;
+
       rendererRef.current.render(gameState, selectedUnitId);
     } catch (err) {
       console.error('Board render failed:', err);

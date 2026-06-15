@@ -9,9 +9,19 @@ export default function BenchBar() {
   if (!gameState) return null;
 
   const human = gameState.players.find(p => p.isHuman)!;
+  const boardUsed = human.board.length;
+  const boardMax = human.level;
+  const benchUsed = human.bench.length;
+  const benchMax = 8;
 
   return (
-    <div style={{ display: 'flex', gap: 4, padding: 4 }}>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 16, padding: '2px 4px', fontSize: 11, color: '#aaa' }}>
+        <span>Board: <b style={{ color: boardUsed >= boardMax ? '#e74c3c' : '#ffd700' }}>{boardUsed}/{boardMax}</b></span>
+        <span>Bench: <b style={{ color: benchUsed >= benchMax ? '#e74c3c' : '#ffd700' }}>{benchUsed}/{benchMax}</b></span>
+        <span>Lv.{human.level}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 4, padding: 4 }}>
       {Array.from({ length: 8 }).map((_, i) => {
         const unit = human.bench[i];
         if (!unit) return <div key={i} style={{ width: 60, height: 60, background: '#16213e', borderRadius: 4, border: '1px dashed #333' }} />;
@@ -25,6 +35,7 @@ export default function BenchBar() {
           </div>
         );
       })}
+    </div>
     </div>
   );
 }
