@@ -181,7 +181,7 @@ export function useGameEngine() {
           const toPlace = human.bench.slice(0, Math.min(human.level, human.bench.length));
           humanBoard = toPlace.map((u, i) => ({
             ...u,
-            position: { q: 1 + (i % 5), r: 4 },
+            position: { q: 1 + (i % 5), r: 3 },
           }));
           next = {
             ...next,
@@ -225,7 +225,7 @@ export function useGameEngine() {
           // Check win condition
           const aAlive = result.teamA.filter(u => u.currentHp > 0).length;
           const bAlive = result.teamB.filter(u => u.currentHp > 0).length;
-          if (aAlive === 0 || bAlive === 0 || next.battleTick > 1800) {
+          if (aAlive === 0 || bAlive === 0 || next.battleTick > 600) {
             const humanWon = aAlive > 0;
             next = transition(next, 'RESULT');
             next = {
