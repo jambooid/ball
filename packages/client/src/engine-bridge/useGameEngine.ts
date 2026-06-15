@@ -211,8 +211,11 @@ export function useGameEngine() {
         const hBoard = next.players.find(p => p.id === human.id)!.board;
         const oBoard = opponent.board;
         if (hBoard.length > 0 && oBoard.length > 0) {
-          // Save pre-battle boards on first tick so we can restore after combat
-          if (state.phase !== 'BATTLE') {
+          // Save pre-battle boards on first tick so we can restore after combat.
+          // Use !preBattleRef.current instead of state.phase !== 'BATTLE' because
+          // when End Turn is clicked, the Zustand store transitions to BATTLE first,
+          // then the loop syncs engineRef ← store, so state.phase is already BATTLE.
+          if (!preBattleRef.current) {
             cooldownsRef.current = { a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() };
 
             // Apply synergy bonuses to units for this battle only
