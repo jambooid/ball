@@ -112,6 +112,14 @@ export function useGameEngine() {
     moveB: Map<string, number>;
   }>({ a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() });
 
+  // Save pre-battle board state so units respawn after combat
+  const preBattleRef = useRef<{
+    humanBoard: Unit[];
+    humanBench: Unit[];
+    opponentId: string;
+    opponentBoard: Unit[];
+  } | null>(null);
+
   const tickCountRef = useRef(0);
   // Separate React state to force re-renders even if Zustand subscription fails
   const [, setTick] = useState(0);
@@ -203,63 +211,94 @@ export function useGameEngine() {
         const hBoard = next.players.find(p => p.id === human.id)!.board;
         const oBoard = opponent.board;
         if (hBoard.length > 0 && oBoard.length > 0) {
-          // Reset cooldowns at battle start
+          // Save pre-battle boards on first tick so we can restore after combat
           if (state.phase !== 'BATTLE') {
             cooldownsRef.current = { a: new Map(), b: new Map(), moveA: new Map(), moveB: new Map() };
+            preBattleRef.current = {
+              humanBoard: hBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
+              humanBench: human.bench.map(u => ({ ...u, position: null })),
+              opponentId: opponent.id,
+              opponentBoard: oBoard.map(u => ({ ...u, position: u.position ? { ...u.position } : null })),
+            };
           }
 
-          // ── Phase 1: Movement (independent cooldown; units in range stay put) ──
+          // ── Run combat on local copies (don't mutate player boards) ──
+          let teamA = hBoard;
+          let teamB = oBoard;
+
+          // Phase 1: Movement
           const moveA = moveUnitsTowardEnemy(
-            hBoard, oBoard, cooldownsRef.current.moveA, next.battleTick,
+            teamA, teamB, cooldownsRef.current.moveA, next.battleTick,
           );
           const moveB = moveUnitsTowardEnemy(
-            oBoard, hBoard, cooldownsRef.current.moveB, next.battleTick,
+            teamB, teamA, cooldownsRef.current.moveB, next.battleTick,
           );
           cooldownsRef.current.moveA = moveA.cooldowns;
           cooldownsRef.current.moveB = moveB.cooldowns;
 
-          // ── Phase 2: Combat (units attack if in range and attack cooldown elapsed) ──
+          // Phase 2: Combat
           const result = resolveCombatTick(
             moveA.moved, moveB.moved, next.battleTick,
             cooldownsRef.current.a, cooldownsRef.current.b,
           );
-          // Persist cooldowns for next tick
           cooldownsRef.current.a = result.cooldownsA;
           cooldownsRef.current.b = result.cooldownsB;
 
+          teamA = result.teamA.filter(u => u.currentHp > 0);
+          teamB = result.teamB.filter(u => u.currentHp > 0);
+
+          // Update running combat state for next tick (used by movement/cooldown refs)
+          // Store combat state in a temporary location so movement picks up new positions
           next = {
             ...next,
             battleEvents: [...next.battleEvents, ...result.events],
+            // Store combat boards temporarily on the player for this tick only
             players: next.players.map(p => {
-              if (p.id === human.id) return { ...p, board: result.teamA.filter(u => u.currentHp > 0) };
-              if (p.id === opponent.id) return { ...p, board: result.teamB.filter(u => u.currentHp > 0) };
+              if (p.id === human.id) return { ...p, board: teamA };
+              if (p.id === opponent.id) return { ...p, board: teamB };
               return p;
             }),
           };
+
           // Check win condition
-          const aAlive = result.teamA.filter(u => u.currentHp > 0).length;
-          const bAlive = result.teamB.filter(u => u.currentHp > 0).length;
+          const aAlive = teamA.length;
+          const bAlive = teamB.length;
           if (aAlive === 0 || bAlive === 0 || next.battleTick > 1800) {
             const humanWon = aAlive > 0;
             next = transition(next, 'RESULT');
+
+            // Restore pre-battle boards — units come back to life at original positions
+            const pre = preBattleRef.current;
+            if (pre) {
+              next = {
+                ...next,
+                players: next.players.map(p => {
+                  if (p.id === human.id) {
+                    return { ...p, board: pre.humanBoard, bench: pre.humanBench };
+                  }
+                  if (p.id === pre.opponentId) {
+                    return { ...p, board: pre.opponentBoard };
+                  }
+                  return p;
+                }),
+              };
+            }
+
             next = {
               ...next,
               players: next.players.map(p => {
                 // Only the two combatants get economy/damage
                 if (p.id !== human.id && p.id !== opponent.id) {
-                  // Non-combatant: no change to economy
                   return p;
                 }
                 if (p.status !== 'alive') return p;
                 const won = humanWon ? p.id === human.id : p.id === opponent.id;
                 let updated = applyEconomy(p, won, 0);
-                // Update streaks
                 if (won) {
                   updated = { ...updated, winStreak: p.winStreak + 1, lossStreak: 0 };
                 } else {
                   updated = { ...updated, lossStreak: p.lossStreak + 1, winStreak: 0 };
                 }
-                // Apply damage to loser
                 if (!won) {
                   const surviving = humanWon ? aAlive : bAlive;
                   const dmg = surviving + 1;

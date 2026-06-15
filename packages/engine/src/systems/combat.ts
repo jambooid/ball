@@ -70,7 +70,7 @@ export function resolveAssassinJumps(
 // ─── Movement ─────────────────────────────────────────────
 
 /** Ticks between each move step. Attack cooldowns are independent. */
-const MOVE_COOLDOWN = 10;
+const MOVE_COOLDOWN = 30;
 
 /**
  * Move each unit one step toward its nearest enemy, if:
