@@ -1,56 +1,11 @@
-import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Application, Container, Graphics, Text, TextStyle, Sprite, Texture } from 'pixi.js';
 import { createBoardTiles, getUnitDefinition } from '@ball/engine';
 import type { GameState, Unit } from '@ball/engine';
-import type { Race, Class } from '@ball/engine';
 import { hexToBoardPixel, getHexCorners, HEX_SIZE } from './HexUtils';
+import { generateUnitSprite, SPRITE_SIZE } from './UnitSprite';
 
 interface FloatingText {
   x: number; y: number; text: string; color: string; life: number;
-}
-
-// ── Race → Color + Icon ────────────────────────────
-const RACE_COLORS: Record<Race, number> = {
-  Human: 0x3498db,
-  Elf: 0x2ecc71,
-  Undead: 0x9b59b6,
-  Orc: 0xe74c3c,
-  Beast: 0xe67e22,
-};
-const RACE_COLORS_HEX: Record<Race, string> = {
-  Human: '#3498db',
-  Elf: '#2ecc71',
-  Undead: '#9b59b6',
-  Orc: '#e74c3c',
-  Beast: '#e67e22',
-};
-const RACE_ICONS: Record<Race, string> = {
-  Human: '\u{1F9D1}',    // 🧑
-  Elf: '\u{1F9DD}',      // 🧝
-  Undead: '\u{1F480}',   // 💀
-  Orc: '\u{1F479}',      // 👹
-  Beast: '\u{1F43A}',    // 🐺
-};
-
-// ── Class Icon ──────────────────────────────────────
-const CLASS_ICONS: Record<Class, string> = {
-  Warrior: '⚔️',   // ⚔️
-  Tank: '\u{1F6E1}️',   // 🛡️
-  Assassin: '\u{1F5E1}️', // 🗡️
-  Mage: '\u{1F52E}',          // 🔮
-  Healer: '\u{1F49A}',        // 💚
-  Archer: '\u{1F3F9}️',  // 🏹
-};
-
-function getUnitRaceColor(definitionId: string): number {
-  const def = getUnitDefinition(definitionId);
-  if (!def) return 0x888888;
-  return RACE_COLORS[def.race] ?? 0x888888;
-}
-
-function getUnitRaceColorHex(definitionId: string): string {
-  const def = getUnitDefinition(definitionId);
-  if (!def) return '#888888';
-  return RACE_COLORS_HEX[def.race] ?? '#888888';
 }
 
 export class BoardRenderer {
@@ -61,6 +16,7 @@ export class BoardRenderer {
   private damageLayer: Container;
   private use2DFallback = false;
   private floatingTexts: FloatingText[] = [];
+  private spriteTextures = new Map<string, Texture>();
 
   constructor(private canvas: HTMLCanvasElement) {
     this.app = new Application();
@@ -175,10 +131,11 @@ export class BoardRenderer {
         const selected = allUnits.find(u => u.id === selectedUnitId);
         if (selected?.position) {
           const { x: px, y: py } = hexToBoardPixel(selected.position);
-          ctx.beginPath();
-          ctx.arc(px, py, HEX_SIZE * 0.8, 0, Math.PI * 2);
+          const half = HEX_SIZE * 0.55 + 3;
           ctx.strokeStyle = '#ffd700';
           ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(px - half, py - half, half * 2, half * 2, 4);
           ctx.stroke();
         }
       }
@@ -204,8 +161,9 @@ export class BoardRenderer {
       const selected = allUnits.find(u => u.id === selectedUnitId);
       if (selected?.position) {
         const { x: px, y: py } = hexToBoardPixel(selected.position);
+        const half = HEX_SIZE * 0.55 + 3;
         const highlight = new Graphics();
-        highlight.circle(px, py, HEX_SIZE * 0.8);
+        highlight.roundRect(px - half, py - half, half * 2, half * 2, 4);
         highlight.stroke({ color: 0xffd700, width: 2 });
         this.overlayLayer.addChild(highlight);
       }
@@ -213,67 +171,67 @@ export class BoardRenderer {
     this.renderFloatingTextsWebGL();
   }
 
+  private getSpriteTexture(definitionId: string): Texture {
+    let texture = this.spriteTextures.get(definitionId);
+    if (!texture) {
+      const spriteCanvas = generateUnitSprite(definitionId);
+      texture = Texture.from(spriteCanvas);
+      this.spriteTextures.set(definitionId, texture);
+    }
+    return texture;
+  }
+
   private renderUnits(units: Unit[], teamColor: number) {
+    const SPRITE_DISPLAY_SIZE = HEX_SIZE * 1.1; // ~44px — crisp 3x-ish from 16px sprite
+
     for (const unit of units) {
       if (!unit.position || unit.currentHp <= 0) continue;
       const { x: px, y: py } = hexToBoardPixel(unit.position);
-      const def = getUnitDefinition(unit.definitionId);
-      const raceColor = getUnitRaceColor(unit.definitionId);
 
-      // Race-colored outer ring
-      const ring = new Graphics();
-      ring.circle(px, py, HEX_SIZE * 0.72);
-      ring.fill({ color: raceColor, alpha: 0.4 });
-      this.unitLayer.addChild(ring);
+      // ── Team-colored background frame ──
+      const bg = new Graphics();
+      bg.roundRect(
+        px - SPRITE_DISPLAY_SIZE / 2 - 3,
+        py - SPRITE_DISPLAY_SIZE / 2 - 3,
+        SPRITE_DISPLAY_SIZE + 6,
+        SPRITE_DISPLAY_SIZE + 6,
+        4,
+      );
+      bg.fill({ color: teamColor, alpha: 0.35 });
+      this.unitLayer.addChild(bg);
 
-      // Team-colored main circle
-      const circle = new Graphics();
-      circle.circle(px, py, HEX_SIZE * 0.6);
-      circle.fill({ color: teamColor, alpha: 0.9 });
-      circle.stroke({ color: 0xffffff, width: 1 });
-      this.unitLayer.addChild(circle);
+      // ── Pixel-art sprite ──
+      const texture = this.getSpriteTexture(unit.definitionId);
+      const sprite = new Sprite(texture);
+      sprite.width = SPRITE_DISPLAY_SIZE;
+      sprite.height = SPRITE_DISPLAY_SIZE;
+      sprite.x = px - SPRITE_DISPLAY_SIZE / 2;
+      sprite.y = py - SPRITE_DISPLAY_SIZE / 2;
+      this.unitLayer.addChild(sprite);
 
-      // HP bar
-      const hpPct = unit.currentHp / unit.maxHp;
+      // ── HP bar ──
+      const hpPct = Math.max(0, unit.currentHp / unit.maxHp);
       const hpColor = hpPct > 0.5 ? 0x2ecc71 : hpPct > 0.25 ? 0xf39c12 : 0xe74c3c;
+      const barW = SPRITE_DISPLAY_SIZE + 2;
+      const barY = py + SPRITE_DISPLAY_SIZE / 2 + 3;
       const hpBg = new Graphics();
-      hpBg.rect(px - 20, py + HEX_SIZE * 0.7 + 2, 40, 4);
+      hpBg.rect(px - barW / 2, barY, barW, 4);
       hpBg.fill({ color: 0x333333, alpha: 0.8 });
       this.unitLayer.addChild(hpBg);
       const hpBar = new Graphics();
-      hpBar.rect(px - 20, py + HEX_SIZE * 0.7 + 2, 40 * hpPct, 4);
+      hpBar.rect(px - barW / 2, barY, barW * hpPct, 4);
       hpBar.fill({ color: hpColor, alpha: 1 });
       this.unitLayer.addChild(hpBar);
 
-      // Star level
+      // ── Star level ──
       const stars = '★'.repeat(unit.starLevel);
       const starText = new Text({
         text: stars,
-        style: new TextStyle({ fontSize: 8, fill: 0xffd700 }),
+        style: new TextStyle({ fontSize: 9, fill: 0xffd700 }),
       });
       starText.anchor.set(0.5);
-      starText.position.set(px, py - HEX_SIZE * 0.7 - 6);
+      starText.position.set(px, py - SPRITE_DISPLAY_SIZE / 2 - 10);
       this.unitLayer.addChild(starText);
-
-      // Race icon (center, larger)
-      const raceIcon = def ? (RACE_ICONS[def.race] ?? '?') : '?';
-      const raceText = new Text({
-        text: raceIcon,
-        style: new TextStyle({ fontSize: 14, fill: 0xffffff }),
-      });
-      raceText.anchor.set(0.5);
-      raceText.position.set(px, py - 2);
-      this.unitLayer.addChild(raceText);
-
-      // Class icon (small, below race icon)
-      const classIcon = def ? (CLASS_ICONS[def.class] ?? '?') : '?';
-      const classText = new Text({
-        text: classIcon,
-        style: new TextStyle({ fontSize: 9, fill: 0xdddddd }),
-      });
-      classText.anchor.set(0.5);
-      classText.position.set(px, py + HEX_SIZE * 0.35);
-      this.unitLayer.addChild(classText);
     }
   }
 
@@ -289,60 +247,50 @@ export class BoardRenderer {
   }
 
   private drawUnits2D(ctx: CanvasRenderingContext2D, units: Unit[], teamColor: string) {
+    const SPRITE_DISPLAY_SIZE = HEX_SIZE * 1.1;
+
     for (const unit of units) {
       if (!unit.position || unit.currentHp <= 0) continue;
       const { x: px, y: py } = hexToBoardPixel(unit.position);
-      const def = getUnitDefinition(unit.definitionId);
-      const raceColor = getUnitRaceColorHex(unit.definitionId);
 
-      // Race-colored outer ring
-      ctx.beginPath();
-      ctx.arc(px, py, HEX_SIZE * 0.72, 0, Math.PI * 2);
-      ctx.fillStyle = raceColor;
-      ctx.globalAlpha = 0.4;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      // Team-colored main circle
-      ctx.beginPath();
-      ctx.arc(px, py, HEX_SIZE * 0.6, 0, Math.PI * 2);
+      // ── Team-colored background frame ──
+      const half = SPRITE_DISPLAY_SIZE / 2 + 3;
       ctx.fillStyle = teamColor;
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.roundRect(px - half, py - half, SPRITE_DISPLAY_SIZE + 6, SPRITE_DISPLAY_SIZE + 6, 4);
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1;
-      ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // HP bar
-      const barX = px - 20;
-      const barY = py + HEX_SIZE * 0.7 + 2;
-      ctx.fillStyle = 'rgba(51, 51, 51, 0.8)';
-      ctx.fillRect(barX, barY, 40, 4);
+      // ── Pixel-art sprite ──
+      const spriteCanvas = generateUnitSprite(unit.definitionId);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        spriteCanvas,
+        px - SPRITE_DISPLAY_SIZE / 2,
+        py - SPRITE_DISPLAY_SIZE / 2,
+        SPRITE_DISPLAY_SIZE,
+        SPRITE_DISPLAY_SIZE,
+      );
+      ctx.imageSmoothingEnabled = true;
 
-      const hpPct = unit.currentHp / unit.maxHp;
+      // ── HP bar ──
+      const barW = SPRITE_DISPLAY_SIZE + 2;
+      const barY = py + SPRITE_DISPLAY_SIZE / 2 + 3;
+      ctx.fillStyle = 'rgba(51, 51, 51, 0.8)';
+      ctx.fillRect(px - barW / 2, barY, barW, 4);
+
+      const hpPct = Math.max(0, unit.currentHp / unit.maxHp);
       const hpColor = hpPct > 0.5 ? '#2ecc71' : hpPct > 0.25 ? '#f39c12' : '#e74c3c';
       ctx.fillStyle = hpColor;
-      ctx.fillRect(barX, barY, 40 * hpPct, 4);
+      ctx.fillRect(px - barW / 2, barY, barW * hpPct, 4);
 
-      // Star level
+      // ── Star level ──
       const stars = '★'.repeat(unit.starLevel);
       ctx.fillStyle = '#ffd700';
-      ctx.font = '8px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(stars, px, py - HEX_SIZE * 0.7 - 6);
-
-      // Race icon (center, larger)
-      const raceIcon = def ? (RACE_ICONS[def.race] ?? '?') : '?';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '14px sans-serif';
-      ctx.fillText(raceIcon, px, py + 3);
-
-      // Class icon (small, below race icon)
-      const classIcon = def ? (CLASS_ICONS[def.class] ?? '?') : '?';
-      ctx.fillStyle = '#dddddd';
       ctx.font = '9px sans-serif';
-      ctx.fillText(classIcon, px, py + HEX_SIZE * 0.35 + 4);
+      ctx.textAlign = 'center';
+      ctx.fillText(stars, px, py - SPRITE_DISPLAY_SIZE / 2 - 10);
     }
   }
 
@@ -389,5 +337,9 @@ export class BoardRenderer {
     }
   }
 
-  destroy() { this.app.destroy(false); }
+  destroy() {
+    for (const tex of this.spriteTextures.values()) tex.destroy();
+    this.spriteTextures.clear();
+    this.app.destroy(false);
+  }
 }
