@@ -1,4 +1,5 @@
 extends RefCounted
+class_name Economy
 ## Economy system — interest, streak bonuses, income calculation, and leveling.
 ## End-of-round economy: base 5 gold + interest + streak + win bonus, plus 1 XP.
 
