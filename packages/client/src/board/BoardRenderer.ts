@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Text, TextStyle, Sprite, Texture } fr
 import { createBoardTiles, getUnitDefinition } from '@ball/engine';
 import type { GameState, Unit } from '@ball/engine';
 import { hexToBoardPixel, getHexCorners, HEX_SIZE } from './HexUtils';
-import { generateUnitSprite, SPRITE_SIZE } from './UnitSprite';
+import { generateUnitSprite, clearSpriteCache, SPRITE_SIZE } from './UnitSprite';
 
 interface FloatingText {
   x: number; y: number; text: string; color: string; life: number;
@@ -16,7 +16,6 @@ export class BoardRenderer {
   private damageLayer: Container;
   private use2DFallback = false;
   private floatingTexts: FloatingText[] = [];
-  private spriteTextures = new Map<string, Texture>();
 
   constructor(private canvas: HTMLCanvasElement) {
     this.app = new Application();
@@ -171,14 +170,22 @@ export class BoardRenderer {
     this.renderFloatingTextsWebGL();
   }
 
+  private spriteTextures = new Map<string, Texture>();
+  private lastTextureCanvas = new Map<string, HTMLCanvasElement | null>();
+
   private getSpriteTexture(definitionId: string): Texture {
-    let texture = this.spriteTextures.get(definitionId);
-    if (!texture) {
-      const spriteCanvas = generateUnitSprite(definitionId);
-      texture = Texture.from(spriteCanvas);
-      this.spriteTextures.set(definitionId, texture);
+    const canvas = generateUnitSprite(definitionId);
+    // Check if canvas changed (e.g. from fallback to real PNG)
+    const prevCanvas = this.lastTextureCanvas.get(definitionId);
+    if (canvas !== prevCanvas) {
+      // Canvas changed — destroy old texture and create new one
+      const oldTex = this.spriteTextures.get(definitionId);
+      if (oldTex) oldTex.destroy();
+      const newTex = Texture.from(canvas);
+      this.spriteTextures.set(definitionId, newTex);
+      this.lastTextureCanvas.set(definitionId, canvas);
     }
-    return texture;
+    return this.spriteTextures.get(definitionId)!;
   }
 
   private renderUnits(units: Unit[], teamColor: number) {
@@ -338,8 +345,10 @@ export class BoardRenderer {
   }
 
   destroy() {
+    clearSpriteCache();
     for (const tex of this.spriteTextures.values()) tex.destroy();
     this.spriteTextures.clear();
+    this.lastTextureCanvas.clear();
     this.app.destroy(false);
   }
 }

@@ -37,22 +37,45 @@ const FALLBACK_ICONS: Record<Class, string> = {
 };
 
 // ── State ─────────────────────────────────────────────
-const imageCache = new Map<string, HTMLImageElement | null>();
+// Two-level cache:
+//   1. canvasCache — final rendered canvas (fast path for PixiJS Texture.from)
+//   2. pendingImages  — raw Image elements (for PNG loading, async)
+const canvasCache = new Map<string, HTMLCanvasElement>();
+const pendingImages = new Map<string, HTMLImageElement>();
 const fallbackCache = new Map<string, HTMLCanvasElement>();
 
 /**
- * Try to load a PNG sprite from /assets/units/{id}.png.
- * Returns the loaded Image, or null if not found.
+ * Load a PNG sprite from /assets/units/{id}.png.
+ * On first call, kicks off an async load and returns null.
+ * On subsequent calls after load completes, returns the canvas.
  */
-function tryLoadImage(definitionId: string): HTMLImageElement | null {
-  if (imageCache.has(definitionId)) {
-    return imageCache.get(definitionId)!;
+function loadSpriteCanvas(definitionId: string): HTMLCanvasElement | null {
+  // Already have a rendered canvas cached
+  if (canvasCache.has(definitionId)) {
+    return canvasCache.get(definitionId)!;
   }
-  const img = new Image();
-  img.src = `/assets/units/${definitionId}.png`;
-  // Cache the image immediately; we'll check complete/width at render time
-  imageCache.set(definitionId, img);
-  return img;
+
+  // Try to load the image
+  let img = pendingImages.get(definitionId);
+  if (!img) {
+    img = new Image();
+    img.src = `/assets/units/${definitionId}.png`;
+    pendingImages.set(definitionId, img);
+  }
+
+  // If loaded, create canvas and cache it
+  if (img.complete && img.naturalWidth > 0) {
+    const canvas = document.createElement('canvas');
+    canvas.width = SPRITE_SIZE;
+    canvas.height = SPRITE_SIZE;
+    const c = canvas.getContext('2d')!;
+    c.drawImage(img, 0, 0, SPRITE_SIZE, SPRITE_SIZE);
+    canvasCache.set(definitionId, canvas);
+    return canvas;
+  }
+
+  // Still loading or failed
+  return null;
 }
 
 /**
@@ -92,6 +115,21 @@ function generateFallback(definitionId: string): HTMLCanvasElement {
   c.lineWidth = 2;
   c.stroke();
 
+  // ── Inner hex highlight ──
+  const r2 = r * 0.78;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 6;
+    const px = cx + r2 * Math.cos(a);
+    const py = cy + r2 * Math.sin(a);
+    if (i === 0) c.moveTo(px, py);
+    else c.lineTo(px, py);
+  }
+  c.closePath();
+  c.strokeStyle = 'rgba(255,255,255,0.3)';
+  c.lineWidth = 1;
+  c.stroke();
+
   // ── Class icon (large centered emoji) ──
   c.font = '26px sans-serif';
   c.textAlign = 'center';
@@ -111,28 +149,28 @@ function generateFallback(definitionId: string): HTMLCanvasElement {
 
 /**
  * Get the best-available sprite for a unit.
- * Returns an HTMLCanvasElement (either the loaded PNG drawn to canvas, or the fallback).
+ * Returns an HTMLCanvasElement — either the loaded PNG or a fallback hex+emoji.
  */
 export function generateUnitSprite(definitionId: string): HTMLCanvasElement {
-  const img = tryLoadImage(definitionId);
+  // 1. Try PNG from /assets/units/
+  const loaded = loadSpriteCanvas(definitionId);
+  if (loaded) return loaded;
 
-  // If image loaded successfully, draw it to a canvas (for WebGL texture compatibility)
-  if (img && img.complete && img.naturalWidth > 0) {
-    const canvas = document.createElement('canvas');
-    canvas.width = SPRITE_SIZE;
-    canvas.height = SPRITE_SIZE;
-    const c = canvas.getContext('2d')!;
-    c.drawImage(img, 0, 0, SPRITE_SIZE, SPRITE_SIZE);
-    return canvas;
-  }
-
-  // Fallback: simple colored hex with emoji
+  // 2. Fallback: hex + emoji
   return generateFallback(definitionId);
 }
 
+/**
+ * Check if a real PNG sprite (not fallback) is loaded for this unit.
+ */
+export function hasRealSprite(definitionId: string): boolean {
+  return canvasCache.has(definitionId);
+}
+
 export function clearSpriteCache() {
-  imageCache.clear();
+  canvasCache.clear();
   fallbackCache.clear();
+  pendingImages.clear();
 }
 
 // ── Export file list for reference ────────────────────
