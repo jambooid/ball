@@ -3,6 +3,7 @@ import {
   createInitialState, transition, tick, generateShop,
   aiTakeTurn, applyEconomy, resolveCombatTick, calculateSynergies,
   moveUnitsTowardEnemy, getLevelXpRequirement, applySynergyBonuses,
+  calculateIncome, selectHumanOpponent, resolveAiVsAiBattle, pairPlayers,
 } from '@ball/engine';
 import type { GameState, HexCoord } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
@@ -182,7 +183,8 @@ export function useGameEngine() {
       if (human.status === 'eliminated') {
         next = transition(next, 'RESULT');
       } else {
-      const opponent = next.players.find(p => !p.isHuman && p.status === 'alive');
+      // Select opponent with rotation — prefer not to face same one twice in a row
+      const opponent = selectHumanOpponent(human, next.players);
       if (!opponent) {
         next = transition(next, 'RESULT');
       } else {
@@ -318,6 +320,11 @@ export function useGameEngine() {
                   updated = { ...updated, hp: Math.max(0, updated.hp - dmg) };
                   if (updated.hp <= 0) updated = { ...updated, status: 'eliminated' as const };
                 }
+                // Track opponent for rotation
+                updated = {
+                  ...updated,
+                  lastOpponentId: p.id === human.id ? opponent.id : human.id,
+                };
                 return updated;
               }),
             };
@@ -349,11 +356,54 @@ export function useGameEngine() {
         preBattleRef.current = null;
       }
 
-      // Every alive player gains +1 XP per round
+      // ── Resolve AI vs AI battles ──
+      // Pair up all alive AI players into matches and resolve instantly.
+      const humanId = next.players.find(p => p.isHuman)?.id;
+      const humanOpponentId = pre?.opponentId;
+      // Only mark as combatants if a battle actually happened (preBattleRef was saved)
+      const combatantIds = new Set<string>();
+      if (pre) {
+        if (humanId) combatantIds.add(humanId);
+        if (humanOpponentId) combatantIds.add(humanOpponentId);
+      }
+
+      // Get AI players not already in the human's battle
+      const remainingAiPlayers = next.players.filter(
+        p => !p.isHuman && p.status === 'alive' && p.id !== humanOpponentId,
+      );
+
+      if (remainingAiPlayers.length >= 2) {
+        const aiPairs = pairPlayers(remainingAiPlayers);
+        for (const [aiA, aiB] of aiPairs) {
+          if (!aiB) continue; // bye — no opponent
+          const aiResult = resolveAiVsAiBattle(aiA, aiB);
+          combatantIds.add(aiResult.winnerId);
+          combatantIds.add(aiResult.loserId);
+
+          next = {
+            ...next,
+            players: next.players.map(p => {
+              if (p.id === aiResult.winnerId) return aiResult.winner;
+              if (p.id === aiResult.loserId) return aiResult.loser;
+              return p;
+            }),
+          };
+        }
+      }
+
+      // Gold + XP for all alive players every round
       next = {
         ...next,
         players: next.players.map(p => {
           if (p.status !== 'alive') return { ...p, synergies: calculateSynergies(p.board) };
+
+          let gold = p.gold;
+          // Combatants already got full economy (gold + XP) in the BATTLE block.
+          // Non-combatants get base income here so they can buy units.
+          if (!combatantIds.has(p.id)) {
+            gold += calculateIncome(p, false);
+          }
+
           let { level, xpToLevel } = p;
           let xp = p.xp + 1;
           while (xp >= xpToLevel && level < 10) {
@@ -363,6 +413,7 @@ export function useGameEngine() {
           }
           return {
             ...p,
+            gold,
             xp,
             level,
             xpToLevel,

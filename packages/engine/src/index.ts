@@ -47,3 +47,6 @@ export {
   generateShop, buyUnit, rerollShop, sellUnit, combineUnits,
 } from './systems/shop';
 export { aiTakeTurn, getAiWeights, scoreShopUnit } from './systems/ai';
+export {
+  pairPlayers, selectHumanOpponent, resolveAiVsAiBattle,
+} from './systems/aiBattle';
