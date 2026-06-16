@@ -8,7 +8,7 @@ interface FloatingText {
   x: number; y: number; text: string; color: string; life: number;
 }
 
-// ── Race → Color Mapping ────────────────────────────
+// ── Race → Color + Icon ────────────────────────────
 const RACE_COLORS: Record<Race, number> = {
   Human: 0x3498db,
   Elf: 0x2ecc71,
@@ -23,15 +23,22 @@ const RACE_COLORS_HEX: Record<Race, string> = {
   Orc: '#e74c3c',
   Beast: '#e67e22',
 };
+const RACE_ICONS: Record<Race, string> = {
+  Human: '\u{1F9D1}',    // 🧑
+  Elf: '\u{1F9DD}',      // 🧝
+  Undead: '\u{1F480}',   // 💀
+  Orc: '\u{1F479}',      // 👹
+  Beast: '\u{1F43A}',    // 🐺
+};
 
-// ── Class Abbreviations ──────────────────────────────
-const CLASS_ABBRS: Record<Class, string> = {
-  Warrior: 'Wa',
-  Tank: 'Tk',
-  Assassin: 'As',
-  Mage: 'Mg',
-  Healer: 'He',
-  Archer: 'Ar',
+// ── Class Icon ──────────────────────────────────────
+const CLASS_ICONS: Record<Class, string> = {
+  Warrior: '⚔️',   // ⚔️
+  Tank: '\u{1F6E1}️',   // 🛡️
+  Assassin: '\u{1F5E1}️', // 🗡️
+  Mage: '\u{1F52E}',          // 🔮
+  Healer: '\u{1F49A}',        // 💚
+  Archer: '\u{1F3F9}️',  // 🏹
 };
 
 function getUnitRaceColor(definitionId: string): number {
@@ -248,16 +255,25 @@ export class BoardRenderer {
       starText.position.set(px, py - HEX_SIZE * 0.7 - 6);
       this.unitLayer.addChild(starText);
 
-      // Race + Class label
-      const raceAbbr = (def?.race ?? '?').slice(0, 1);
-      const classAbbr = def ? (CLASS_ABBRS[def.class] ?? '??') : '??';
-      const label = new Text({
-        text: `${raceAbbr}${classAbbr}`,
-        style: new TextStyle({ fontSize: 8, fill: 0xffffff, fontWeight: 'bold' }),
+      // Race icon (center, larger)
+      const raceIcon = def ? (RACE_ICONS[def.race] ?? '?') : '?';
+      const raceText = new Text({
+        text: raceIcon,
+        style: new TextStyle({ fontSize: 14, fill: 0xffffff }),
       });
-      label.anchor.set(0.5);
-      label.position.set(px, py);
-      this.unitLayer.addChild(label);
+      raceText.anchor.set(0.5);
+      raceText.position.set(px, py - 2);
+      this.unitLayer.addChild(raceText);
+
+      // Class icon (small, below race icon)
+      const classIcon = def ? (CLASS_ICONS[def.class] ?? '?') : '?';
+      const classText = new Text({
+        text: classIcon,
+        style: new TextStyle({ fontSize: 9, fill: 0xdddddd }),
+      });
+      classText.anchor.set(0.5);
+      classText.position.set(px, py + HEX_SIZE * 0.35);
+      this.unitLayer.addChild(classText);
     }
   }
 
@@ -316,12 +332,17 @@ export class BoardRenderer {
       ctx.textAlign = 'center';
       ctx.fillText(stars, px, py - HEX_SIZE * 0.7 - 6);
 
-      // Race + Class label
-      const raceAbbr = (def?.race ?? '?').slice(0, 1);
-      const classAbbr = def ? (CLASS_ABBRS[def.class] ?? '??') : '??';
+      // Race icon (center, larger)
+      const raceIcon = def ? (RACE_ICONS[def.race] ?? '?') : '?';
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 8px sans-serif';
-      ctx.fillText(`${raceAbbr}${classAbbr}`, px, py + 3);
+      ctx.font = '14px sans-serif';
+      ctx.fillText(raceIcon, px, py + 3);
+
+      // Class icon (small, below race icon)
+      const classIcon = def ? (CLASS_ICONS[def.class] ?? '?') : '?';
+      ctx.fillStyle = '#dddddd';
+      ctx.font = '9px sans-serif';
+      ctx.fillText(classIcon, px, py + HEX_SIZE * 0.35 + 4);
     }
   }
 
