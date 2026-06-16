@@ -119,11 +119,11 @@ describe('Full Game Loop Simulation', () => {
       expect(state.globalTimer).toBe(30000);
     });
 
-    it('has 5 players (1 human + 4 AI)', () => {
+    it('has 6 players (1 human + 5 AI)', () => {
       const state = startNewGame();
-      expect(state.players.length).toBe(5);
+      expect(state.players.length).toBe(6);
       expect(state.players.filter(p => p.isHuman).length).toBe(1);
-      expect(state.players.filter(p => !p.isHuman).length).toBe(4);
+      expect(state.players.filter(p => !p.isHuman).length).toBe(5);
     });
 
     it('generates a shop with 5 slots for the human', () => {

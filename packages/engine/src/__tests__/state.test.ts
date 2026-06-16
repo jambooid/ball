@@ -19,13 +19,13 @@ describe('createInitialState', () => {
   const state = createInitialState();
 
   it('starts in LOBBY phase', () => { expect(state.phase).toBe('LOBBY'); });
-  it('has 5 players (1 human + 4 AI)', () => { expect(state.players.length).toBe(5); });
+  it('has 6 players (1 human + 5 AI)', () => { expect(state.players.length).toBe(6); });
   it('one player is human', () => { expect(state.players.filter(p => p.isHuman).length).toBe(1); });
-  it('4 players are AI', () => { expect(state.players.filter(p => !p.isHuman).length).toBe(4); });
+  it('5 players are AI', () => { expect(state.players.filter(p => !p.isHuman).length).toBe(5); });
   it('all players start at 100 HP', () => { state.players.forEach(p => expect(p.hp).toBe(100)); });
   it('AI players have distinct personas', () => {
     const aiPersonas = state.players.filter(p => !p.isHuman).map(p => p.persona);
-    expect(new Set(aiPersonas).size).toBe(4);
+    expect(new Set(aiPersonas).size).toBe(5);
   });
   it('human starts at level 1 with 0 XP and 3 gold', () => {
     const human = state.players.find(p => p.isHuman)!;

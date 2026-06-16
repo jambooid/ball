@@ -39,6 +39,15 @@ export function getAiWeights(persona: AiPersona): AiWeights {
         synergyWeight: 0.95,
         positioningAggression: 0.5,
       };
+    case 'flexible':
+      return {
+        buyThreshold: 3,
+        levelWeight: 0.3,
+        rerollWeight: 0.25,
+        economyWeight: 0.25,
+        synergyWeight: 0.55,
+        positioningAggression: 0.6,
+      };
     case 'balanced':
     default:
       return {

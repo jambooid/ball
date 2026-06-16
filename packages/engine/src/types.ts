@@ -157,7 +157,7 @@ export interface GameState {
 }
 
 // ─── AI ─────────────────────────────────────────────
-export type AiPersona = 'aggressive' | 'economy' | 'balanced' | 'synergy_hunter';
+export type AiPersona = 'aggressive' | 'economy' | 'balanced' | 'synergy_hunter' | 'flexible';
 
 export interface AiWeights {
   buyThreshold: number;

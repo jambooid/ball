@@ -117,7 +117,7 @@ export function applySynergyBonuses(unit: Unit, bonuses: SynergyEffect[]): Unit 
 
 // ─── Initial State ─────────────────────────────────────
 
-const AI_PERSONAS: AiPersona[] = ['aggressive', 'economy', 'balanced', 'synergy_hunter'];
+const AI_PERSONAS: AiPersona[] = ['aggressive', 'economy', 'balanced', 'synergy_hunter', 'flexible'];
 
 export function createInitialState(): GameState {
   const human: Player = {

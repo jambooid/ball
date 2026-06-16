@@ -116,13 +116,13 @@ async function main() {
     ok('Player HP ❤️', /❤️\s*\d+/.test(body));
     ok('Player gold 💰', getGold(body) >= 0, `gold=${getGold(body)}`);
 
-    // All 5 player cards (You + 4 AI)
-    const aiPersonas = ['aggressive', 'economy', 'balanced', 'synergy_hunter'];
+    // All 6 player cards (You + 5 AI)
+    const aiPersonas = ['aggressive', 'economy', 'balanced', 'synergy_hunter', 'flexible'];
     let personasFound = 0;
     for (const p of aiPersonas) {
       if (body.includes(p)) personasFound++;
     }
-    ok('4 AI player cards', personasFound >= 3, `${personasFound}/4 AI personas found`);
+    ok('5 AI player cards', personasFound >= 4, `${personasFound}/5 AI personas found`);
 
     // ── ShopPanel (PREPARATION only) ──
     ok('Reroll button', body.includes('Reroll'));
