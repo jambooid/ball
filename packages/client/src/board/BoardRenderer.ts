@@ -262,9 +262,9 @@ export class BoardRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      // ── Pixel-art sprite ──
+      // ── Pixel-art sprite (64×64 native, downscaled smoothly to ~44px) ──
       const spriteCanvas = generateUnitSprite(unit.definitionId);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(
         spriteCanvas,
         px - SPRITE_DISPLAY_SIZE / 2,
