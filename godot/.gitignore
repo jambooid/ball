@@ -2,4 +2,5 @@
 .godot/
 *.import
 *.translation
+*.uid
 export/
