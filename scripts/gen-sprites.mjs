@@ -53,9 +53,9 @@ async function loadUnits(race) {
   let entries = Object.entries(units);
 
   if (race) {
-    entries = entries.filter(([id]) => id.startsWith(race + '_'));
+    entries = entries.filter(([id]) => id.startsWith(race + '_') || id === race);
     if (entries.length === 0) {
-      console.error(`No units found for race "${race}". Valid: ${VALID_RACES.join(', ')}`);
+      console.error(`No units found for "${race}". Valid races: ${VALID_RACES.join(', ')}. Also accepts exact unit IDs.`);
       process.exit(1);
     }
   }
