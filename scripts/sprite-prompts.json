@@ -1,0 +1,43 @@
+{
+  "stylePrefix": "chibi cute cartoon character, Clash Royale style, game sprite, 128x128, clean solid background, vibrant colors, full body portrait",
+
+  "units": {
+    "human_warrior": "a brave knight in shining blue plate armor, holding a longsword, blonde hair, confident smile",
+    "human_archer": "a skilled ranger with a longbow, blue leather armor, keen eyes, arrow ready",
+    "human_mage": "a young sorceress in flowing blue robes, casting a spell, arcane energy in hand",
+    "human_healer": "a gentle cleric in white-blue robes, holding a glowing staff, warm smile, healing aura",
+    "human_tank": "a sturdy paladin in heavy blue armor, tower shield, hammer, protective stance",
+    "human_assassin": "a sneaky spy in dark blue cloak, twin daggers, shadowy hood, mysterious grin",
+
+    "elf_warrior": "a graceful elf blade dancer in green leaf armor, dual curved swords, long silver hair",
+    "elf_archer": "a nimble elf sniper with ornate longbow, green hooded cloak, pointy ears, sharp eyes",
+    "elf_mage": "a nature druid in green robes, antler headdress, vines swirling, forest magic",
+    "elf_healer": "a serene elf priestess in white-green dress, floating nature orbs, gentle healing light",
+    "elf_tank": "a sturdy elf warden in bark armor, nature shield, ancient tree guardian",
+    "elf_assassin": "a shadow elf in dark green cloak, curved dagger, silent step, half face visible",
+
+    "undead_warrior": "a spooky cute death knight, dark plate armor, glowing blue eyes, cursed runesword",
+    "undead_archer": "a skeleton bone archer, floating ribs, flaming arrows, grinning skull face",
+    "undead_mage": "a cute floating lich, oversized purple robes, skull staff, ethereal glow",
+    "undead_healer": "a ghostly necromancer healer, dark purple cloak, healing shadow energy, wispy form",
+    "undead_tank": "a patchwork abomination, stitched body, big club, clumsy but lovable monster",
+    "undead_assassin": "a wraith assassin, transparent purple body, scythe-like blade, floating, eerie smile",
+
+    "orc_warrior": "a fierce cute orc berserker, red war paint, massive axe, tusked grin, muscular",
+    "orc_archer": "a red orc spear thrower, tribal tattoos, multiple javelins, battle cry pose",
+    "orc_mage": "a tribal orc shaman, red feather headdress, bone staff, crackling red lightning",
+    "orc_healer": "a quirky orc witch doctor, red tribal mask, bubbling potion, voodoo charms",
+    "orc_tank": "a massive orc warlord, red iron armor, giant spiked shield, battle scars, imposing",
+    "orc_assassin": "a sneaky orc stalker, red war paint stripes, jagged dagger, crouching ready to pounce",
+
+    "beast_warrior": "a fierce werewolf warrior, orange-brown fur, claws out, full moon behind, howling pose",
+    "beast_archer": "a hawk-eyed eagle archer beastkin, orange feathers, sharp beak, bow drawn, wings spread",
+    "beast_mage": "a storm caller beast shaman, orange lightning around paws, wolf-like, swirling wind",
+    "beast_healer": "a gentle forest nymph, orange autumn leaves, deer antlers, healing water in cupped hands",
+    "beast_tank": "a huge bear tank, brown-orange fur, honey jar on back, standing on hind legs, protective",
+    "beast_assassin": "a sleek panther prowler, dark orange spots, low crouch, glowing eyes, sharp claws",
+
+    "dragon_warrior": "an adorable baby dragon knight, red scales, tiny sword and shield, wings spread, playful",
+    "phoenix_mage": "a cute phoenix chick mage, fiery orange-red feathers, tiny flame wings, sparkly eyes"
+  }
+}
