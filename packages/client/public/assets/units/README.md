@@ -1,6 +1,6 @@
 # Unit Sprites
 
-将 64×64 的 PNG 精灵图放在此目录中，命名格式为 `{definitionId}.png`。
+将 128×128 的 PNG 精灵图放在此目录中，命名格式为 `{definitionId}.png`。
 
 ## 精灵文件列表（共 32 个）
 
