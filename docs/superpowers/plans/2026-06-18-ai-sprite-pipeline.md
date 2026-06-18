@@ -91,7 +91,7 @@ Write exactly the above to `scripts/sprite-prompts.json`.
 - [ ] **Step 2: Validate JSON**
 
 ```bash
-node -e "const p = require('./scripts/sprite-prompts.json'); console.log(Object.keys(p.units).length + ' units, stylePrefix: ' + p.stylePrefix.slice(0, 40) + '...')"
+node -e "import('fs').then(fs=>{const p=JSON.parse(fs.readFileSync('scripts/sprite-prompts.json','utf8'));console.log(Object.keys(p.units).length+' units, stylePrefix: '+p.stylePrefix.slice(0,40)+'...')})"
 ```
 
 Expected: `32 units, stylePrefix: chibi cute cartoon character, Clash...`
