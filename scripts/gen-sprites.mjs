@@ -87,6 +87,13 @@ async function downloadWithRetry(url, id, retries = 3) {
       }
 
       const buffer = Buffer.from(await res.arrayBuffer());
+
+      // Validate PNG magic bytes
+      const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      if (buffer.length < 8 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+        throw new Error(`Response is not valid PNG (first bytes: ${buffer.subarray(0, 4).toString('hex')})`);
+      }
+
       return buffer;
     } catch (err) {
       if (attempt < retries) {
@@ -138,47 +145,46 @@ async function main() {
   for (let i = 0; i < entries.length; i += args.concurrency) {
     const batch = entries.slice(i, i + args.concurrency);
 
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       batch.map(async ([id, unitPrompt], batchIdx) => {
         const globalIdx = i + batchIdx + 1;
         const outPath = resolve(OUTPUT_DIR, `${id}.png`);
 
-        // ── Dry run ──
-        if (args.dry) {
+        try {
+          // ── Dry run ──
+          if (args.dry) {
+            const url = buildUrl(stylePrefix, unitPrompt);
+            console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id}`);
+            console.log(`  Prompt: ${stylePrefix}, ${unitPrompt}`);
+            console.log(`  URL: ${url}\n`);
+            return { status: 'preview', id };
+          }
+
+          // ── Skip existing ──
+          if (!args.force && (await fileExists(outPath))) {
+            console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id} ⏭ skipped (exists)`);
+            return { status: 'skipped', id };
+          }
+
+          // ── Generate ──
           const url = buildUrl(stylePrefix, unitPrompt);
-          console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id}`);
-          console.log(`  Prompt: ${stylePrefix}, ${unitPrompt}`);
-          console.log(`  URL: ${url}\n`);
-          return { status: 'preview', id };
+          const buffer = await downloadWithRetry(url, id);
+          await writeFile(outPath, buffer);
+          console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id} ✓`);
+          return { status: 'generated', id };
+        } catch (err) {
+          console.error(`[${String(globalIdx).padStart(2)}/${total}] ${id} ✗ ${err.message}`);
+          return { status: 'failed', id, error: err.message };
         }
-
-        // ── Skip existing ──
-        if (!args.force && (await fileExists(outPath))) {
-          console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id} ⏭ skipped (exists)`);
-          return { status: 'skipped', id };
-        }
-
-        // ── Generate ──
-        const url = buildUrl(stylePrefix, unitPrompt);
-        const buffer = await downloadWithRetry(url, id);
-        await writeFile(outPath, buffer);
-        console.log(`[${String(globalIdx).padStart(2)}/${total}] ${id} ✓`);
-        return { status: 'generated', id };
       })
     );
 
     // Tally results
-    for (const r of results) {
-      if (r.status === 'fulfilled') {
-        const { status, id } = r.value;
-        if (status === 'generated') generated++;
-        else if (status === 'skipped') skipped++;
-        // preview not counted
-      } else {
-        failed++;
-        // Try to extract id from the failed promise — fall back to "unknown"
-        failedIds.push('unknown');
-      }
+    for (const { status, id } of results) {
+      if (status === 'generated') generated++;
+      else if (status === 'skipped') skipped++;
+      else if (status === 'failed') { failed++; failedIds.push(id); }
+      // preview not counted
     }
 
     // Rate-limit delay between batches
@@ -208,6 +214,6 @@ async function main() {
 }
 
 main().catch(err => {
-  console.error('Fatal error:', err.message);
+  console.error('Fatal error:', err);
   process.exit(1);
 });
