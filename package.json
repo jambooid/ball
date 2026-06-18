@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "npm run build --workspaces",
-    "dev": "npm run dev --workspace=packages/client"
+    "dev": "npm run dev --workspace=packages/client",
+    "gen-sprites": "node scripts/gen-sprites.mjs"
   },
   "devDependencies": {
     "playwright": "^1.60.0",
