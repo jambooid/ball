@@ -35,8 +35,8 @@ export function createHexTile(hex: HexCoord, color: number = 0x16213e): THREE.Me
 
   const material = new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.8,
-    metalness: 0.2
+    roughness: 0.9,
+    metalness: 0.1
   });
 
   const mesh = new THREE.Mesh(geometry, material);
@@ -62,7 +62,7 @@ export function createHexGrid(): { group: THREE.Group; tiles: Map<string, THREE.
   for (const hex of allTiles) {
     const key = `${hex.q},${hex.r}`;
     const isEvenRow = hex.r % 2 === 0;
-    const color = isEvenRow ? 0x1a2744 : 0x16213e;
+    const color = isEvenRow ? 0x2a3a54 : 0x223044;
     const tile = createHexTile(hex, color);
     tiles.set(key, tile);
     group.add(tile);
