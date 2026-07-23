@@ -3,7 +3,7 @@ import { useGameEngine } from '../engine-bridge/useGameEngine';
 import { useGameStore } from '../stores/gameStore';
 import { useEffect } from 'react';
 import TopBar from './TopBar';
-import PixiBoard from '../board/PixiBoard';
+import ThreeBoard from '../board3d/ThreeBoard';
 import SynergyPanel from './SynergyPanel';
 import ShopPanel from './ShopPanel';
 import BenchBar from './BenchBar';
@@ -31,7 +31,7 @@ export default function GameScreen({ gameState: initial }: Props) {
     <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', gridTemplateColumns: '1fr 280px', minHeight: '100vh' }}>
       <div style={{ gridColumn: '1 / -1' }}><TopBar /></div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <PixiBoard onPlaceUnit={placeUnit} />
+        <ThreeBoard onPlaceUnit={placeUnit} />
         <BenchBar />
       </div>
       <div style={{ overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>

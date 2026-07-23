@@ -5,7 +5,7 @@ import {
   moveUnitsTowardEnemy, getLevelXpRequirement, applySynergyBonuses,
   calculateIncome, selectHumanOpponent, resolveAiVsAiBattle, pairPlayers,
 } from '@ball/engine';
-import type { GameState, HexCoord } from '@ball/engine';
+import type { GameState, HexCoord, Unit } from '@ball/engine';
 import { useGameStore } from '../stores/gameStore';
 
 /**
