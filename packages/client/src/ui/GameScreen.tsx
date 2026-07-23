@@ -14,7 +14,7 @@ import BattleLog from './BattleLog';
 interface Props { gameState: GameState; }
 
 // Change to true to use 3D rendering (experimental)
-const USE_3D = false;
+const USE_3D = true;
 
 export default function GameScreen({ gameState: initial }: Props) {
   const { init, loop, placeUnit, removeUnit } = useGameEngine();
