@@ -3,6 +3,7 @@ import { useGameEngine } from '../engine-bridge/useGameEngine';
 import { useGameStore } from '../stores/gameStore';
 import { useEffect } from 'react';
 import TopBar from './TopBar';
+import PixiBoard from '../board/PixiBoard';
 import ThreeBoard from '../board3d/ThreeBoard';
 import SynergyPanel from './SynergyPanel';
 import ShopPanel from './ShopPanel';
@@ -11,6 +12,9 @@ import UnitInfoPanel from './UnitInfoPanel';
 import BattleLog from './BattleLog';
 
 interface Props { gameState: GameState; }
+
+// Change to true to use 3D rendering (experimental)
+const USE_3D = false;
 
 export default function GameScreen({ gameState: initial }: Props) {
   const { init, loop, placeUnit, removeUnit } = useGameEngine();
@@ -27,11 +31,13 @@ export default function GameScreen({ gameState: initial }: Props) {
   const humanEliminated = human?.status === 'eliminated';
   const aliveCount = gameState?.players.filter(p => p.status === 'alive').length ?? 0;
 
+  const BoardComponent = USE_3D ? ThreeBoard : PixiBoard;
+
   return (
     <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', gridTemplateColumns: '1fr 280px', minHeight: '100vh' }}>
       <div style={{ gridColumn: '1 / -1' }}><TopBar /></div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <ThreeBoard onPlaceUnit={placeUnit} />
+        <BoardComponent onPlaceUnit={placeUnit} />
         <BenchBar />
       </div>
       <div style={{ overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
