@@ -46,7 +46,7 @@ export function createUnitModel({ definitionId, teamColor, starLevel }: UnitMode
   }
 
   // Scale up units to be more visible
-  group.scale.setScalar(1.4);
+  group.scale.setScalar(0.9);
 
   // Store original materials for animation
   const materials: THREE.Material[] = [];
