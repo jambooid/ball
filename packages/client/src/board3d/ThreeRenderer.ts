@@ -119,7 +119,7 @@ export class ThreeRenderer {
     this.processBattleEvents(gameState);
 
     // Update animations
-    this.animationSystem.update(delta, gameState);
+    this.animationSystem.update(delta);
 
     // Update effects
     this.effectsSystem.update(delta);
