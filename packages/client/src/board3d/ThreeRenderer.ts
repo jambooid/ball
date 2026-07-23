@@ -5,6 +5,7 @@ import { createUnitModel } from './Unit3D';
 import { AnimationSystem } from './AnimationSystem';
 import { EffectsSystem } from './EffectsSystem';
 import { hexTo3DPosition, TEAM_COLORS, HEX_TILE_HEIGHT } from './HexUtils3D';
+import { pixelToHex } from '../board/HexUtils';
 
 export class ThreeRenderer {
   private scene: THREE.Scene;
@@ -239,30 +240,17 @@ export class ThreeRenderer {
 
   /**
    * Convert screen coordinates to hex coordinates
+   * Uses the same 2D math as the original Pixi version for reliability
    */
   screenToHex(clientX: number, clientY: number): HexCoord | null {
     const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const canvasX = (clientX - rect.left) * scaleX;
+    const canvasY = (clientY - rect.top) * scaleY;
 
-    // Convert to normalized device coordinates (-1 to +1)
-    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
-    this.mouse.set(x, y);
-    this.raycaster.setFromCamera(this.mouse, this.camera);
-
-    // Get all hex tile meshes
-    const tileMeshes: THREE.Mesh[] = [];
-    this.hexTiles.forEach(tile => tileMeshes.push(tile));
-
-    // Raycast
-    const intersects = this.raycaster.intersectObjects(tileMeshes, false);
-
-    if (intersects.length > 0) {
-      const tile = intersects[0].object as THREE.Mesh;
-      return tile.userData.hexCoord as HexCoord;
-    }
-
-    return null;
+    // Use the original hex conversion directly
+    return pixelToHex(canvasX, canvasY);
   }
 
   /**
