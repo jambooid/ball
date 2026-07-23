@@ -2,7 +2,7 @@ import type { HexCoord } from '@ball/engine';
 import { BOARD_COLS, BOARD_ROWS } from '@ball/engine';
 
 /** Size of each hexagon in 3D world units */
-export const HEX_SIZE_3D = 1.8;
+export const HEX_SIZE_3D = 1.3;
 
 /** Height of the hex tile */
 export const HEX_TILE_HEIGHT = 0.15;

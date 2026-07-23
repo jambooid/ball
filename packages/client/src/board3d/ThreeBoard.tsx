@@ -8,11 +8,12 @@ interface Props {
   onPlaceUnit: (unitId: string, hex: HexCoord) => void;
 }
 
+// Track time for animations
+let lastTime = 0;
+
 export default function ThreeBoard({ onPlaceUnit }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<ThreeRenderer | null>(null);
-  const frameRef = useRef<number>(0);
-  const lastTimeRef = useRef<number>(0);
 
   const gameState = useGameStore((s) => s.gameState);
   const selectedUnitId = useBoardStore((s) => s.selectedUnitId);
@@ -27,39 +28,29 @@ export default function ThreeBoard({ onPlaceUnit }: Props) {
 
     renderer.init().then(() => {
       rendererRef.current = renderer;
+      // Initial render
+      if (gameState) {
+        const now = performance.now();
+        const delta = 1 / 60;
+        lastTime = now;
+        renderer.render(gameState, selectedUnitId, delta);
+      }
     });
 
     return () => {
-      if (frameRef.current) {
-        cancelAnimationFrame(frameRef.current);
-      }
       renderer.destroy();
       rendererRef.current = null;
     };
   }, []);
 
-  // Animation loop for smooth 3D rendering
+  // Render ONLY when gameState changes (like PixiBoard)
   useEffect(() => {
-    if (!rendererRef.current) return;
-
-    const animate = (time: number) => {
-      const delta = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 1 / 60;
-      lastTimeRef.current = time;
-
-      if (rendererRef.current && gameState) {
-        rendererRef.current.render(gameState, selectedUnitId, Math.min(delta, 0.1));
-      }
-
-      frameRef.current = requestAnimationFrame(animate);
-    };
-
-    frameRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      if (frameRef.current) {
-        cancelAnimationFrame(frameRef.current);
-      }
-    };
+    if (rendererRef.current && gameState) {
+      const now = performance.now();
+      const delta = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+      lastTime = now;
+      rendererRef.current.render(gameState, selectedUnitId, Math.min(delta, 0.1));
+    }
   }, [gameState, selectedUnitId]);
 
   // Handle canvas clicks
