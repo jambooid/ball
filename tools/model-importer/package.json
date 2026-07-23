@@ -1,0 +1,20 @@
+{
+  "name": "auto-chess-model-importer",
+  "version": "1.0.0",
+  "description": "3D模型批量下载和处理工具",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "download": "node download-kenney.js",
+    "process": "node process-models.js",
+    "config": "node generate-config.js"
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2",
+    "adm-zip": "^0.5.10",
+    "chalk": "^5.3.0",
+    "commander": "^11.1.0",
+    "fs-extra": "^11.1.1",
+    "glob": "^10.3.10"
+  }
+}
