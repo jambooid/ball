@@ -28,9 +28,9 @@ export class ThreeRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1a1a2e);
 
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    this.camera.position.set(0, 12, 10);
-    this.camera.lookAt(0, 0.3, 0);
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    this.camera.position.set(0, 9, 7);
+    this.camera.lookAt(0, 0.2, 0);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -240,17 +240,31 @@ export class ThreeRenderer {
 
   /**
    * Convert screen coordinates to hex coordinates
-   * Uses the same 2D math as the original Pixi version for reliability
+   * Uses raycasting for accurate 3D picking
    */
   screenToHex(clientX: number, clientY: number): HexCoord | null {
     const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width;
-    const scaleY = this.canvas.height / rect.height;
-    const canvasX = (clientX - rect.left) * scaleX;
-    const canvasY = (clientY - rect.top) * scaleY;
 
-    // Use the original hex conversion directly
-    return pixelToHex(canvasX, canvasY);
+    // Convert to normalized device coordinates (-1 to +1)
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.mouse.set(x, y);
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+
+    // Get all tile meshes for raycasting
+    const tileMeshes: THREE.Mesh[] = [];
+    this.hexTiles.forEach(tile => tileMeshes.push(tile));
+
+    // Raycast
+    const intersects = this.raycaster.intersectObjects(tileMeshes, false);
+
+    if (intersects.length > 0) {
+      const tile = intersects[0].object as THREE.Mesh;
+      return tile.userData.hexCoord as HexCoord;
+    }
+
+    return null;
   }
 
   /**
